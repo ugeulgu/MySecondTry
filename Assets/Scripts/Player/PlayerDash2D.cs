@@ -24,6 +24,7 @@ namespace MySecondTry.Player
         private float actionTimer;
         private float rollCooldownTimer;
         private float stepDashCooldownTimer;
+        private float airStepDashRefillLockTimer;
         private int remainingAirStepDashes;
 
         public MobilityActionType ActiveAction { get; private set; } = MobilityActionType.None;
@@ -31,6 +32,8 @@ namespace MySecondTry.Player
         public bool IsRolling => ActiveAction == MobilityActionType.Roll;
         public bool IsStepDashing => ActiveAction == MobilityActionType.StepDash;
         public int ActionDirection { get; private set; } = 1;
+        public float LastStepDashEndTime { get; private set; } = -999f;
+        public int LastStepDashDirection { get; private set; } = 1;
 
         public event Action<int> OnRollStarted;
         public event Action OnRollEnded;
@@ -76,7 +79,16 @@ namespace MySecondTry.Player
                 stepDashCooldownTimer -= Time.deltaTime;
             }
 
-            if (movementData != null && groundCheck != null && groundCheck.IsGrounded && !IsStepDashing)
+            if (airStepDashRefillLockTimer > 0f)
+            {
+                airStepDashRefillLockTimer -= Time.deltaTime;
+            }
+
+            if (movementData != null
+                && groundCheck != null
+                && groundCheck.IsGrounded
+                && !IsStepDashing
+                && airStepDashRefillLockTimer <= 0f)
             {
                 remainingAirStepDashes = movementData.MaxAirStepDashes;
             }
@@ -188,8 +200,52 @@ namespace MySecondTry.Player
             }
             else if (finishedAction == MobilityActionType.StepDash)
             {
+                LastStepDashEndTime = Time.time;
+                LastStepDashDirection = ActionDirection;
                 OnStepDashEnded?.Invoke();
             }
+        }
+
+        public void CancelActiveAction(bool applyEndVelocityMultiplier = false)
+        {
+            if (!IsPerformingAction)
+            {
+                return;
+            }
+
+            MobilityActionType canceledAction = ActiveAction;
+            if (applyEndVelocityMultiplier && movementData != null)
+            {
+                float endMultiplier = canceledAction == MobilityActionType.Roll
+                    ? movementData.RollEndVelocityMultiplier
+                    : movementData.StepDashEndVelocityMultiplier;
+                rb.linearVelocity = new Vector2(rb.linearVelocity.x * endMultiplier, rb.linearVelocity.y);
+            }
+
+            if (movementData != null)
+            {
+                rb.gravityScale = movementData.BaseGravityScale;
+            }
+
+            ActiveAction = MobilityActionType.None;
+            actionTimer = 0f;
+
+            if (canceledAction == MobilityActionType.Roll)
+            {
+                OnRollEnded?.Invoke();
+            }
+            else if (canceledAction == MobilityActionType.StepDash)
+            {
+                LastStepDashEndTime = Time.time;
+                LastStepDashDirection = ActionDirection;
+                OnStepDashEnded?.Invoke();
+            }
+        }
+
+        public void ConsumeAllAirStepDashes(float refillLockDuration = 0.15f)
+        {
+            remainingAirStepDashes = 0;
+            airStepDashRefillLockTimer = Mathf.Max(airStepDashRefillLockTimer, refillLockDuration);
         }
     }
 }

@@ -120,6 +120,23 @@ namespace MySecondTry.Player
         [Min(0)]
         [SerializeField] private int maxAirStepDashes = 1;
 
+        [Header("Step Dash Jump (대시 관성 점프)")]
+        [Tooltip("스텝 대시 종료 후 이 시간(초) 이내에 점프하면 대시 관성을 유지한 원거리 점프가 발동됨 (기본 0.2초)")]
+        [Min(0f)]
+        [SerializeField] private float stepDashJumpWindow = 0.2f;
+
+        [Tooltip("대시 점프 시 스텝 대시 속도의 몇 배를 수평 관성으로 유지할지 배율")]
+        [Min(0.5f)]
+        [SerializeField] private float stepDashJumpSpeedMultiplier = 1.0f;
+
+        [Tooltip("대시 점프 시 기본 점프력의 몇 배로 수직 상승할지 배율")]
+        [Range(0.5f, 1.5f)]
+        [SerializeField] private float stepDashJumpVerticalMultiplier = 1.0f;
+
+        [Tooltip("공중에서 기본 최대 이동속도보다 빠르게 날아갈 때 적용되는 공기 저항 (0이면 관성 100% 유지, 낮을수록 멀리 날아감)")]
+        [Min(0f)]
+        [SerializeField] private float highSpeedAirDrag = 4f;
+
         public float MaxMoveSpeed => maxMoveSpeed;
         public float GroundAcceleration => groundAcceleration;
         public float GroundDeceleration => groundDeceleration;
@@ -152,5 +169,10 @@ namespace MySecondTry.Player
         public float DoubleTapWindow => doubleTapWindow;
         public bool AllowAirStepDash => allowAirStepDash;
         public int MaxAirStepDashes => maxAirStepDashes;
+
+        public float StepDashJumpWindow => stepDashJumpWindow;
+        public float StepDashJumpSpeedMultiplier => stepDashJumpSpeedMultiplier;
+        public float StepDashJumpVerticalMultiplier => stepDashJumpVerticalMultiplier;
+        public float HighSpeedAirDrag => highSpeedAirDrag;
     }
 }

@@ -25,3 +25,4 @@
 - **입력 시스템**: New Input System 전용 (`activeInputHandler = 1`, `com.unity.inputsystem` 사용) — 레거시 `UnityEngine.Input` API는 사용하지 않습니다.
 - **Play Mode 주의사항**: `Enter Play Mode Options`가 활성화되어 있어(Domain Reload 비활성화), `static` 필드가 플레이 모드 재시작 시 자동 초기화되지 않으므로 상태 공유용 `static` 변수 사용을 지양합니다.
 - **아키텍처 원칙**: 단일 거대 스크립트(God Class)를 피하고, 책임별(입력, 감지, 이동/물리, 전투, 애니메이션 등)로 컴포넌트를 분리하여 유지보수성을 확보합니다.
+- **게임 방향성**: 활 중심 전투 + 중간 퍼즐 요소가 결합된 횡스크롤 액션. 아이템(`Q, E, R` 및 장착형)은 주로 부족한 기동성(더블점프, 슬로우 폴 등)을 보완하는 방향으로 확장합니다.

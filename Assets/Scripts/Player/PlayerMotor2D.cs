@@ -24,8 +24,10 @@ namespace MySecondTry.Player
         private bool hasUnconsumedJumpPress;
         private float moveSpeedMultiplier = 1f;
         private float fallGravityMultiplierOverride = 1f;
+        private float externalControlLockTimer;
 
         public event Action OnJumped;
+        public event Action<int> OnStepDashJumped;
 
         private void Awake()
         {
@@ -83,6 +85,17 @@ namespace MySecondTry.Player
             fallGravityMultiplierOverride = 1f;
         }
 
+        public void ApplyExternalImpulse(Vector2 impulseVelocity, float controlLockDuration = 0.12f)
+        {
+            if (movementData != null)
+            {
+                rb.gravityScale = movementData.BaseGravityScale;
+            }
+
+            rb.linearVelocity = impulseVelocity;
+            externalControlLockTimer = Mathf.Max(externalControlLockTimer, controlLockDuration);
+        }
+
         private void Update()
         {
             if (movementData == null)
@@ -99,12 +112,46 @@ namespace MySecondTry.Player
             {
                 coyoteTimer -= Time.deltaTime;
             }
+
+            if (externalControlLockTimer > 0f)
+            {
+                externalControlLockTimer -= Time.deltaTime;
+            }
         }
 
         private void FixedUpdate()
         {
             if (movementData == null)
             {
+                return;
+            }
+
+            bool isWithinStepDashJumpWindow = dashController != null
+                && (dashController.IsStepDashing
+                    || (Time.time - dashController.LastStepDashEndTime) <= movementData.StepDashJumpWindow);
+
+            if (hasUnconsumedJumpPress && isJumpHeld && coyoteTimer > 0f && isWithinStepDashJumpWindow)
+            {
+                int dashDir = dashController.IsStepDashing
+                    ? dashController.ActionDirection
+                    : dashController.LastStepDashDirection;
+
+                if (dashController.IsStepDashing)
+                {
+                    dashController.CancelActiveAction(applyEndVelocityMultiplier: false);
+                }
+
+                float dashJumpVx = dashDir * movementData.StepDashSpeed * movementData.StepDashJumpSpeedMultiplier;
+                float dashJumpVy = movementData.JumpVelocity * movementData.StepDashJumpVerticalMultiplier;
+
+                rb.gravityScale = movementData.BaseGravityScale;
+                rb.linearVelocity = new Vector2(dashJumpVx, dashJumpVy);
+                facing?.SetFacing(dashDir);
+
+                hasUnconsumedJumpPress = false;
+                coyoteTimer = 0f;
+                OnJumped?.Invoke();
+                OnStepDashJumped?.Invoke(dashDir);
                 return;
             }
 
@@ -117,7 +164,10 @@ namespace MySecondTry.Player
             bool isGrounded = groundCheck != null && groundCheck.IsGrounded;
             float inputX = inputReader != null ? inputReader.HorizontalInput : 0f;
 
-            velocity.x = ComputeHorizontalVelocity(velocity.x, inputX, isGrounded);
+            if (externalControlLockTimer <= 0f)
+            {
+                velocity.x = ComputeHorizontalVelocity(velocity.x, inputX, isGrounded);
+            }
 
             if (hasUnconsumedJumpPress && isJumpHeld && coyoteTimer > 0f)
             {
@@ -131,13 +181,17 @@ namespace MySecondTry.Player
             velocity.y = Mathf.Max(velocity.y, -movementData.MaxFallSpeed);
 
             rb.linearVelocity = velocity;
-            facing?.UpdateFacingFromInput(inputX);
+            if (externalControlLockTimer <= 0f)
+            {
+                facing?.UpdateFacingFromInput(inputX);
+            }
         }
 
         private float ComputeHorizontalVelocity(float currentVx, float inputX, bool isGrounded)
         {
             bool hasInput = Mathf.Abs(inputX) > horizontalDeadzone;
-            float targetSpeed = hasInput ? inputX * movementData.MaxMoveSpeed * moveSpeedMultiplier : 0f;
+            float maxAllowedSpeed = movementData.MaxMoveSpeed * moveSpeedMultiplier;
+            float targetSpeed = hasInput ? inputX * maxAllowedSpeed : 0f;
 
             float accelerationRate;
             if (hasInput)
@@ -153,9 +207,17 @@ namespace MySecondTry.Player
                 }
                 else
                 {
-                    accelerationRate = isTurning
-                        ? movementData.AirTurnAcceleration
-                        : movementData.AirAcceleration;
+                    bool isPreservingHighSpeedMomentum = !isTurning && Mathf.Abs(currentVx) > maxAllowedSpeed;
+                    if (isPreservingHighSpeedMomentum)
+                    {
+                        accelerationRate = movementData.HighSpeedAirDrag;
+                    }
+                    else
+                    {
+                        accelerationRate = isTurning
+                            ? movementData.AirTurnAcceleration
+                            : movementData.AirAcceleration;
+                    }
                 }
             }
             else

@@ -10,6 +10,45 @@ namespace MySecondTry.Combat
         [Tooltip("스텝 대시 시작/종료 이벤트를 구독할 PlayerDash2D")]
         [SerializeField] private PlayerDash2D dashController;
 
+        [Tooltip("몸통박치기 반동을 플레이어에게 적용할 PlayerMotor2D")]
+        [SerializeField] private PlayerMotor2D motor;
+
+        [Tooltip("스텝 대시 점프 착지 여부를 확인할 PlayerGroundCheck")]
+        [SerializeField] private PlayerGroundCheck groundCheck;
+
+        [Header("질량 기반 작용·반작용 반동 설정")]
+        [Tooltip("플레이어의 기준 질량 (적의 질량과 비교해 서로 밀리는 비율이 자동 계산됨)")]
+        [Min(0.05f)]
+        [SerializeField] private float playerMass = 1.0f;
+
+        [Tooltip("몸통박치기 충돌 시 발생하는 기본 총 힘 (이 힘이 질량 비율에 따라 나뉘어 적용됨)")]
+        [Min(0f)]
+        [SerializeField] private float baseBashForce = 14f;
+
+        [Tooltip("플레이어가 뒤로 튕겨나는 반동 세기 개별 배율")]
+        [Min(0f)]
+        [SerializeField] private float playerRecoilMultiplier = 1.0f;
+
+        [Tooltip("적이 앞으로 밀려나는 넉백 세기 개별 배율")]
+        [Min(0f)]
+        [SerializeField] private float enemyKnockbackMultiplier = 1.0f;
+
+        [Tooltip("플레이어가 반동으로 튕겨날 때 살짝 위로 뜨는 힘")]
+        [Min(0f)]
+        [SerializeField] private float playerRecoilUpwardLift = 3.5f;
+
+        [Tooltip("적이 밀려날 때 살짝 위로 뜨는 힘 (적에 Dynamic Rigidbody2D가 있을 때 적용)")]
+        [Min(0f)]
+        [SerializeField] private float enemyKnockbackUpwardLift = 2.0f;
+
+        [Tooltip("플레이어가 반동을 받은 직후 이동 입력을 잠깐 잠그는 시간(초)")]
+        [Min(0f)]
+        [SerializeField] private float playerRecoilControlLockDuration = 0.14f;
+
+        [Tooltip("적에 KnockbackReceiver2D가 없을 때 사용할 기본 질량")]
+        [Min(0.05f)]
+        [SerializeField] private float fallbackEnemyMass = 1.0f;
+
         [Header("몸통박치기 판정 설정")]
         [Tooltip("캐릭터 중심 기준 몸통박치기 판정 박스 오프셋 (X는 대시 방향에 따라 자동 반전)")]
         [SerializeField] private Vector2 bashBoxOffset = new Vector2(0.45f, 0f);
@@ -24,8 +63,10 @@ namespace MySecondTry.Combat
         [Tooltip("Scene 뷰에서 몸통박치기 판정 박스를 표시할 색상")]
         [SerializeField] private Color gizmoColor = new Color(0.2f, 0.9f, 1f, 0.8f);
 
-        private readonly HashSet<EmbeddedArrowTracker> bashedThisDash = new HashSet<EmbeddedArrowTracker>();
+        private readonly HashSet<Transform> bashedTargetsThisDash = new HashSet<Transform>();
         private bool isBashing;
+        private bool isBashFromDashJump;
+        private float dashJumpGraceTimer;
         private int bashDirection = 1;
 
         private void Awake()
@@ -33,6 +74,16 @@ namespace MySecondTry.Combat
             if (dashController == null)
             {
                 dashController = GetComponent<PlayerDash2D>();
+            }
+
+            if (motor == null)
+            {
+                motor = GetComponent<PlayerMotor2D>();
+            }
+
+            if (groundCheck == null)
+            {
+                groundCheck = GetComponent<PlayerGroundCheck>();
             }
         }
 
@@ -42,6 +93,11 @@ namespace MySecondTry.Combat
             {
                 dashController.OnStepDashStarted += HandleStepDashStarted;
                 dashController.OnStepDashEnded += HandleStepDashEnded;
+            }
+
+            if (motor != null)
+            {
+                motor.OnStepDashJumped += HandleStepDashJumped;
             }
         }
 
@@ -53,8 +109,14 @@ namespace MySecondTry.Combat
                 dashController.OnStepDashEnded -= HandleStepDashEnded;
             }
 
+            if (motor != null)
+            {
+                motor.OnStepDashJumped -= HandleStepDashJumped;
+            }
+
             isBashing = false;
-            bashedThisDash.Clear();
+            isBashFromDashJump = false;
+            bashedTargetsThisDash.Clear();
         }
 
         private void FixedUpdate()
@@ -62,6 +124,19 @@ namespace MySecondTry.Combat
             if (!isBashing)
             {
                 return;
+            }
+
+            if (isBashFromDashJump)
+            {
+                if (dashJumpGraceTimer > 0f)
+                {
+                    dashJumpGraceTimer -= Time.fixedDeltaTime;
+                }
+                else if (groundCheck != null && groundCheck.IsGrounded)
+                {
+                    EndBash();
+                    return;
+                }
             }
 
             Vector2 center = GetBoxCenter(bashDirection);
@@ -76,27 +151,89 @@ namespace MySecondTry.Combat
                 }
 
                 EmbeddedArrowTracker tracker = col.GetComponentInParent<EmbeddedArrowTracker>();
-                if (tracker == null || bashedThisDash.Contains(tracker))
+                KnockbackReceiver2D knockbackReceiver = col.GetComponentInParent<KnockbackReceiver2D>();
+                if (tracker == null && knockbackReceiver == null)
                 {
                     continue;
                 }
 
-                bashedThisDash.Add(tracker);
-                tracker.DislodgeAllArrows(new Vector2(bashDirection, 0.35f));
+                Transform targetRoot = tracker != null ? tracker.transform : knockbackReceiver.transform;
+                if (bashedTargetsThisDash.Contains(targetRoot))
+                {
+                    continue;
+                }
+
+                bashedTargetsThisDash.Add(targetRoot);
+
+                if (tracker != null)
+                {
+                    tracker.DislodgeAllArrows(new Vector2(bashDirection, 0.35f));
+                }
+
+                ApplyActionReactionRecoil(knockbackReceiver);
+                EndBash();
+                break;
             }
+        }
+
+        private void ApplyActionReactionRecoil(KnockbackReceiver2D enemyReceiver)
+        {
+            bool enemyImmovable = enemyReceiver != null && enemyReceiver.IsImmovable;
+            float enemyMass = enemyReceiver != null ? enemyReceiver.Mass : fallbackEnemyMass;
+
+            float totalMass = Mathf.Max(0.05f, playerMass + enemyMass);
+            float enemyRatio = enemyImmovable ? 0f : (playerMass / totalMass);
+            float playerRatio = enemyImmovable ? 1f : (enemyMass / totalMass);
+
+            if (enemyReceiver != null && !enemyImmovable)
+            {
+                float enemyHorizontal = bashDirection * baseBashForce * enemyRatio * enemyKnockbackMultiplier;
+                float enemyVertical = enemyKnockbackUpwardLift * enemyRatio;
+                enemyReceiver.ApplyKnockback(new Vector2(enemyHorizontal, enemyVertical));
+            }
+
+            if (dashController != null && dashController.IsStepDashing)
+            {
+                dashController.CancelActiveAction(applyEndVelocityMultiplier: false);
+            }
+
+            dashController?.ConsumeAllAirStepDashes(Mathf.Max(0.15f, playerRecoilControlLockDuration));
+
+            float playerHorizontal = -bashDirection * baseBashForce * playerRatio * playerRecoilMultiplier;
+            float playerVertical = playerRecoilUpwardLift * playerRatio;
+            motor?.ApplyExternalImpulse(new Vector2(playerHorizontal, playerVertical), playerRecoilControlLockDuration);
         }
 
         private void HandleStepDashStarted(int direction)
         {
             isBashing = true;
+            isBashFromDashJump = false;
             bashDirection = direction >= 0 ? 1 : -1;
-            bashedThisDash.Clear();
+            bashedTargetsThisDash.Clear();
         }
 
         private void HandleStepDashEnded()
         {
+            if (!isBashFromDashJump)
+            {
+                EndBash();
+            }
+        }
+
+        private void HandleStepDashJumped(int direction)
+        {
+            isBashing = true;
+            isBashFromDashJump = true;
+            dashJumpGraceTimer = 0.08f;
+            bashDirection = direction >= 0 ? 1 : -1;
+            bashedTargetsThisDash.Clear();
+        }
+
+        private void EndBash()
+        {
             isBashing = false;
-            bashedThisDash.Clear();
+            isBashFromDashJump = false;
+            bashedTargetsThisDash.Clear();
         }
 
         private Vector2 GetBoxCenter(int direction)
