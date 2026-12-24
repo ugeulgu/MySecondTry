@@ -82,11 +82,28 @@ namespace MySecondTry.Core
         [Min(0.01f)]
         [SerializeField] private float bashShakeDuration = 0.14f;
 
+        [Tooltip("플레이어가 피해를 입었을 때 최소 화면 흔들림 강도")]
+        [Min(0f)]
+        [SerializeField] private float minDamageShakeIntensity = 0.12f;
+
+        [Tooltip("플레이어가 큰 피해를 입었을 때 최대 화면 흔들림 강도")]
+        [Min(0f)]
+        [SerializeField] private float maxDamageShakeIntensity = 0.5f;
+
+        [Tooltip("이 피해량 이상을 입으면 최대 화면 흔들림 강도에 도달합니다 (예: 35 피해 = 최대 흔들림)")]
+        [Min(1f)]
+        [SerializeField] private float maxDamageShakeReference = 35f;
+
+        [Tooltip("피격 시 화면 흔들림 지속 시간(초)")]
+        [Min(0.01f)]
+        [SerializeField] private float damageShakeDuration = 0.2f;
+
         private Camera cam;
         private PlayerFacing playerFacing;
         private PlayerInputReader inputReader;
         private PlayerBowAttack bowAttack;
         private PlayerShoulderBash shoulderBash;
+        private HealthComponent playerHealth;
         private Rigidbody2D targetRb;
 
         private Vector3 smoothVelocity;
@@ -268,6 +285,7 @@ namespace MySecondTry.Core
             inputReader = target.GetComponent<PlayerInputReader>();
             bowAttack = target.GetComponent<PlayerBowAttack>();
             shoulderBash = target.GetComponent<PlayerShoulderBash>();
+            playerHealth = target.GetComponent<HealthComponent>();
             targetRb = target.GetComponent<Rigidbody2D>();
         }
 
@@ -282,6 +300,11 @@ namespace MySecondTry.Core
             {
                 shoulderBash.OnBashImpact += HandleBashImpact;
             }
+
+            if (playerHealth != null)
+            {
+                playerHealth.OnDamaged += HandlePlayerDamaged;
+            }
         }
 
         private void UnsubscribeCombatEvents()
@@ -294,6 +317,11 @@ namespace MySecondTry.Core
             if (shoulderBash != null)
             {
                 shoulderBash.OnBashImpact -= HandleBashImpact;
+            }
+
+            if (playerHealth != null)
+            {
+                playerHealth.OnDamaged -= HandlePlayerDamaged;
             }
         }
 
@@ -309,6 +337,13 @@ namespace MySecondTry.Core
         {
             float scaledIntensity = bashBaseShakeIntensity * Mathf.Lerp(0.45f, 1.35f, playerRecoilRatio);
             TriggerShake(scaledIntensity, bashShakeDuration);
+        }
+
+        private void HandlePlayerDamaged(float damageAmount, Vector2 hitDirection)
+        {
+            float t = Mathf.Clamp01(damageAmount / Mathf.Max(1f, maxDamageShakeReference));
+            float intensity = Mathf.Lerp(minDamageShakeIntensity, maxDamageShakeIntensity, t);
+            TriggerShake(intensity, damageShakeDuration);
         }
 
         private void OnDrawGizmosSelected()

@@ -14,6 +14,10 @@ namespace MySecondTry.Combat
         [Tooltip("체크하면 체력이 0이 되어도 죽지 않는 테스트용 허수아비가 됩니다")]
         [SerializeField] private bool isImmortalDummy = true;
 
+        [Tooltip("피격을 당한 직후 연속으로 맞지 않도록 주어지는 무적 시간(초)")]
+        [Min(0f)]
+        [SerializeField] private float postHitInvulnerabilityDuration = 0.5f;
+
         [Header("피격 깜빡임 연출")]
         [Tooltip("피격 시 흰색으로 깜빡일 스프라이트 렌더러 (비워두면 같은 오브젝트에서 자동 검색)")]
         [SerializeField] private SpriteRenderer spriteRenderer;
@@ -28,10 +32,13 @@ namespace MySecondTry.Combat
         private float currentHealth;
         private Color originalColor = Color.white;
         private float flashTimer;
+        private float postHitInvulnTimer;
+        private bool externalInvulnerable;
 
         public float CurrentHealth => currentHealth;
         public float MaxHealth => maxHealth;
         public bool IsDead => !isImmortalDummy && currentHealth <= 0f;
+        public bool IsInvulnerable => externalInvulnerable || postHitInvulnTimer > 0f;
 
         public event Action<float, float> OnHealthChanged;
         public event Action<float, Vector2> OnDamaged;
@@ -52,8 +59,18 @@ namespace MySecondTry.Combat
             }
         }
 
+        private void Start()
+        {
+            OnHealthChanged?.Invoke(currentHealth, maxHealth);
+        }
+
         private void Update()
         {
+            if (postHitInvulnTimer > 0f)
+            {
+                postHitInvulnTimer -= Time.deltaTime;
+            }
+
             if (flashTimer <= 0f || spriteRenderer == null)
             {
                 return;
@@ -66,14 +83,24 @@ namespace MySecondTry.Combat
             }
         }
 
+        public void SetExternalInvulnerability(bool invulnerable)
+        {
+            externalInvulnerable = invulnerable;
+        }
+
         public void TakeDamage(float amount, Vector2 hitDirection)
         {
-            if (amount <= 0f || IsDead)
+            if (amount <= 0f || IsDead || IsInvulnerable)
             {
                 return;
             }
 
             TriggerHitFlash();
+            if (!isImmortalDummy && postHitInvulnerabilityDuration > 0f)
+            {
+                postHitInvulnTimer = postHitInvulnerabilityDuration;
+            }
+
             OnDamaged?.Invoke(amount, hitDirection);
 
             if (isImmortalDummy)

@@ -179,25 +179,24 @@ namespace MySecondTry.Combat
                 }
             }
 
-            Vector2 origin = GetFireOrigin();
+            Vector2 aimOrigin = (Vector2)transform.position;
             Vector3 screenPos = new Vector3(
                 inputReader.AimScreenPosition.x,
                 inputReader.AimScreenPosition.y,
-                Mathf.Abs(mainCamera.transform.position.z - origin.y * 0f)
+                -mainCamera.transform.position.z
             );
-            screenPos.z = -mainCamera.transform.position.z;
 
             Vector3 worldMouse = mainCamera.ScreenToWorldPoint(screenPos);
-            Vector2 delta = (Vector2)worldMouse - origin;
+            Vector2 delta = (Vector2)worldMouse - aimOrigin;
 
-            if (delta.sqrMagnitude > 0.001f)
+            if (delta.sqrMagnitude > 0.01f)
             {
                 currentAimDirection = delta.normalized;
             }
 
-            if (isCharging && facing != null && Mathf.Abs(currentAimDirection.x) > 0.05f)
+            if (isCharging && facing != null && Mathf.Abs(delta.x) > 0.15f)
             {
-                facing.SetFacing(currentAimDirection.x > 0f ? 1 : -1);
+                facing.SetFacing(delta.x > 0f ? 1 : -1);
             }
 
             bowVisualFeedback?.SetAimDirection(currentAimDirection);

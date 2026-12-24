@@ -88,6 +88,18 @@ namespace MySecondTry.Player
         [Tooltip("공중에서 구르기 허용 여부")]
         [SerializeField] private bool allowAirRoll = false;
 
+        [Tooltip("구르기 시작 후 무적(i-frame)이 유지되는 시간(초) (구르기 지속시간보다 길면 구르기 끝날 때 함께 종료)")]
+        [Min(0f)]
+        [SerializeField] private float rollInvulnerabilityDuration = 0.28f;
+
+        [Tooltip("구르기 중 캐릭터 콜라이더 높이 축소 비율 (0.5 = 절반 키로 줄어들어 천장이 낮은 통로를 통과 가능)")]
+        [Range(0.25f, 1f)]
+        [SerializeField] private float rollColliderHeightMultiplier = 0.5f;
+
+        [Tooltip("구르기 무적 프레임 중 캐릭터 스프라이트의 반투명도 (무적 여부를 눈으로 확인하기 위함)")]
+        [Range(0.15f, 1f)]
+        [SerializeField] private float rollInvulnerableAlpha = 0.5f;
+
         [Header("Step Dash (Double-Tap)")]
         [Tooltip("짧은 스텝 대시 이동 속도")]
         [Min(0f)]
@@ -160,6 +172,9 @@ namespace MySecondTry.Player
         public float RollEndVelocityMultiplier => rollEndVelocityMultiplier;
         public float RollGravityScale => rollGravityScale;
         public bool AllowAirRoll => allowAirRoll;
+        public float RollInvulnerabilityDuration => rollInvulnerabilityDuration;
+        public float RollColliderHeightMultiplier => rollColliderHeightMultiplier;
+        public float RollInvulnerableAlpha => rollInvulnerableAlpha;
 
         public float StepDashSpeed => stepDashSpeed;
         public float StepDashDuration => stepDashDuration;

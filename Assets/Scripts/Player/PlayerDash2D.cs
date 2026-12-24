@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using MySecondTry.Combat;
 
 namespace MySecondTry.Player
 {
@@ -20,9 +21,30 @@ namespace MySecondTry.Player
         [SerializeField] private PlayerFacing facing;
         [SerializeField] private PlayerWallCling2D wallCling;
 
+        [Header("구르기 무적 · 적 통과 · 낮은 천장 설정")]
+        [Tooltip("구르기 무적 프레임을 연동할 플레이어의 HealthComponent (비워두면 자동 검색)")]
+        [SerializeField] private HealthComponent healthComponent;
+
+        [Tooltip("구르기 무적 중 반투명 피드백을 줄 스프라이트 렌더러 (비워두면 자동 검색)")]
+        [SerializeField] private SpriteRenderer playerSpriteRenderer;
+
+        [Tooltip("구르기 도중 몸을 가로질러 통과할 적의 레이어 (예: Enemy 레이어 체크)")]
+        [SerializeField] private LayerMask rollPassThroughLayers;
+
+        [Tooltip("구르기 종료 시 머리 위 천장이 막혀 있는지 확인할 지형 레이어 (예: Ground)")]
+        [SerializeField] private LayerMask ceilingCheckLayers;
+
         private Rigidbody2D rb;
+        private CapsuleCollider2D capsuleCollider;
+        private BoxCollider2D boxCollider;
+        private Vector2 originalColliderSize;
+        private Vector2 originalColliderOffset;
+        private Color originalSpriteColor = Color.white;
+        private bool isColliderShrunk;
+        private bool isPassingThroughLayers;
 
         private float actionTimer;
+        private float rollInvulnTimer;
         private float rollCooldownTimer;
         private float stepDashCooldownTimer;
         private float airStepDashRefillLockTimer;
@@ -45,11 +67,31 @@ namespace MySecondTry.Player
         private void Awake()
         {
             rb = GetComponent<Rigidbody2D>();
+            capsuleCollider = GetComponent<CapsuleCollider2D>();
+            boxCollider = GetComponent<BoxCollider2D>();
+
+            if (capsuleCollider != null)
+            {
+                originalColliderSize = capsuleCollider.size;
+                originalColliderOffset = capsuleCollider.offset;
+            }
+            else if (boxCollider != null)
+            {
+                originalColliderSize = boxCollider.size;
+                originalColliderOffset = boxCollider.offset;
+            }
 
             if (inputReader == null) inputReader = GetComponent<PlayerInputReader>();
             if (groundCheck == null) groundCheck = GetComponent<PlayerGroundCheck>();
             if (facing == null) facing = GetComponent<PlayerFacing>();
             if (wallCling == null) wallCling = GetComponent<PlayerWallCling2D>();
+            if (healthComponent == null) healthComponent = GetComponent<HealthComponent>();
+            if (playerSpriteRenderer == null) playerSpriteRenderer = GetComponent<SpriteRenderer>();
+
+            if (playerSpriteRenderer != null)
+            {
+                originalSpriteColor = playerSpriteRenderer.color;
+            }
         }
 
         private void OnEnable()
@@ -68,6 +110,8 @@ namespace MySecondTry.Player
                 inputReader.OnRollPressed -= TryStartRoll;
                 inputReader.OnStepDashRequested -= TryStartStepDash;
             }
+
+            RestoreRollEffects();
         }
 
         private void Update()
@@ -85,6 +129,16 @@ namespace MySecondTry.Player
             if (airStepDashRefillLockTimer > 0f)
             {
                 airStepDashRefillLockTimer -= Time.deltaTime;
+            }
+
+            if (IsRolling && rollInvulnTimer > 0f)
+            {
+                rollInvulnTimer -= Time.deltaTime;
+                if (rollInvulnTimer <= 0f)
+                {
+                    SetRollInvulnerableVisual(false);
+                    healthComponent?.SetExternalInvulnerability(false);
+                }
             }
 
             if (movementData != null
@@ -121,6 +175,11 @@ namespace MySecondTry.Player
 
             if (actionTimer <= 0f)
             {
+                if (ActiveAction == MobilityActionType.Roll && HasLowCeilingAbove())
+                {
+                    return;
+                }
+
                 EndCurrentAction();
             }
         }
@@ -141,6 +200,7 @@ namespace MySecondTry.Player
             int direction = ResolveRollDirection();
             StartAction(MobilityActionType.Roll, direction, movementData.RollDuration);
             rollCooldownTimer = movementData.RollCooldown;
+            ApplyRollEffects();
             OnRollStarted?.Invoke(direction);
         }
 
@@ -220,6 +280,7 @@ namespace MySecondTry.Player
 
             if (finishedAction == MobilityActionType.Roll)
             {
+                RestoreRollEffects();
                 OnRollEnded?.Invoke();
             }
             else if (finishedAction == MobilityActionType.StepDash)
@@ -256,6 +317,7 @@ namespace MySecondTry.Player
 
             if (canceledAction == MobilityActionType.Roll)
             {
+                RestoreRollEffects();
                 OnRollEnded?.Invoke();
             }
             else if (canceledAction == MobilityActionType.StepDash)
@@ -270,6 +332,142 @@ namespace MySecondTry.Player
         {
             remainingAirStepDashes = 0;
             airStepDashRefillLockTimer = Mathf.Max(airStepDashRefillLockTimer, refillLockDuration);
+        }
+
+        private void ApplyRollEffects()
+        {
+            if (movementData == null)
+            {
+                return;
+            }
+
+            if (movementData.RollInvulnerabilityDuration > 0f)
+            {
+                rollInvulnTimer = movementData.RollInvulnerabilityDuration;
+                healthComponent?.SetExternalInvulnerability(true);
+                SetRollInvulnerableVisual(true);
+            }
+
+            SetPassThroughLayersIgnored(true);
+            ShrinkColliderForRoll(movementData.RollColliderHeightMultiplier);
+        }
+
+        private void RestoreRollEffects()
+        {
+            rollInvulnTimer = 0f;
+            healthComponent?.SetExternalInvulnerability(false);
+            SetRollInvulnerableVisual(false);
+            SetPassThroughLayersIgnored(false);
+            RestoreColliderFromRoll();
+        }
+
+        private void SetRollInvulnerableVisual(bool active)
+        {
+            if (playerSpriteRenderer == null || movementData == null)
+            {
+                return;
+            }
+
+            Color c = playerSpriteRenderer.color;
+            c.a = active ? movementData.RollInvulnerableAlpha : originalSpriteColor.a;
+            playerSpriteRenderer.color = c;
+        }
+
+        private void SetPassThroughLayersIgnored(bool ignore)
+        {
+            if (isPassingThroughLayers == ignore)
+            {
+                return;
+            }
+
+            int myLayer = gameObject.layer;
+            int mask = rollPassThroughLayers.value;
+            for (int layer = 0; layer < 32; layer++)
+            {
+                if ((mask & (1 << layer)) != 0 && layer != myLayer)
+                {
+                    Physics2D.IgnoreLayerCollision(myLayer, layer, ignore);
+                }
+            }
+
+            isPassingThroughLayers = ignore;
+        }
+
+        private void ShrinkColliderForRoll(float heightMultiplier)
+        {
+            if (isColliderShrunk || originalColliderSize.y <= 0.01f)
+            {
+                return;
+            }
+
+            float newHeight = originalColliderSize.y * Mathf.Clamp(heightMultiplier, 0.25f, 1f);
+            float heightDelta = originalColliderSize.y - newHeight;
+            Vector2 newSize = new Vector2(originalColliderSize.x, newHeight);
+            Vector2 newOffset = new Vector2(originalColliderOffset.x, originalColliderOffset.y - heightDelta * 0.5f);
+
+            if (capsuleCollider != null)
+            {
+                capsuleCollider.size = newSize;
+                capsuleCollider.offset = newOffset;
+                isColliderShrunk = true;
+            }
+            else if (boxCollider != null)
+            {
+                boxCollider.size = newSize;
+                boxCollider.offset = newOffset;
+                isColliderShrunk = true;
+            }
+        }
+
+        private void RestoreColliderFromRoll()
+        {
+            if (!isColliderShrunk)
+            {
+                return;
+            }
+
+            if (capsuleCollider != null)
+            {
+                capsuleCollider.size = originalColliderSize;
+                capsuleCollider.offset = originalColliderOffset;
+            }
+            else if (boxCollider != null)
+            {
+                boxCollider.size = originalColliderSize;
+                boxCollider.offset = originalColliderOffset;
+            }
+
+            isColliderShrunk = false;
+        }
+
+        private bool HasLowCeilingAbove()
+        {
+            if (!isColliderShrunk || ceilingCheckLayers.value == 0)
+            {
+                return false;
+            }
+
+            float currentHeight = capsuleCollider != null ? capsuleCollider.size.y : (boxCollider != null ? boxCollider.size.y : 0f);
+            float missingHeight = originalColliderSize.y - currentHeight;
+            if (missingHeight <= 0.02f)
+            {
+                return false;
+            }
+
+            Vector2 checkSize = new Vector2(originalColliderSize.x * 0.85f, missingHeight);
+            Vector2 checkCenter = (Vector2)transform.position
+                + new Vector2(originalColliderOffset.x, originalColliderOffset.y + (originalColliderSize.y * 0.5f) - (missingHeight * 0.5f));
+
+            Collider2D[] hits = Physics2D.OverlapBoxAll(checkCenter, checkSize, 0f, ceilingCheckLayers);
+            for (int i = 0; i < hits.Length; i++)
+            {
+                if (hits[i] != null && !hits[i].isTrigger && !hits[i].transform.IsChildOf(transform))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
     }
 }
