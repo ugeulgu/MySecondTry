@@ -148,6 +148,11 @@ namespace MySecondTry.Combat
                     }
 
                     RefreshNockedArrowVisual();
+
+                    if (inputReader != null && inputReader.IsBowHeld)
+                    {
+                        HandleBowPressed();
+                    }
                 }
             }
 
@@ -286,7 +291,10 @@ namespace MySecondTry.Combat
                 combatData.NormalArrowGravityScale,
                 combatData.NormalArrowDamage,
                 combatData.ArrowLifetime,
-                playerCollider
+                playerCollider,
+                arrowInventory,
+                transform,
+                combatData
             );
         }
 
@@ -296,6 +304,8 @@ namespace MySecondTry.Combat
             Vector2 direction = currentAimDirection.normalized;
             float maxDistance = combatData.HitscanMaxDistance;
             Vector2 endPoint = origin + direction * maxDistance;
+            RaycastHit2D validHit = default;
+            bool didHit = false;
 
             RaycastHit2D[] hits = Physics2D.RaycastAll(origin, direction, maxDistance, combatData.HitscanHitLayers);
             for (int i = 0; i < hits.Length; i++)
@@ -312,6 +322,8 @@ namespace MySecondTry.Combat
                 }
 
                 endPoint = hits[i].point;
+                validHit = hits[i];
+                didHit = true;
                 OnHitscanHit?.Invoke(hits[i], combatData.HitscanDamage);
                 break;
             }
@@ -324,6 +336,20 @@ namespace MySecondTry.Combat
                 combatData.LaserFadeDuration,
                 optionalLaserMaterial
             );
+
+            if (arrowProjectilePrefab != null)
+            {
+                ArrowProjectile2D stuckArrow = Instantiate(arrowProjectilePrefab, endPoint, Quaternion.identity);
+                stuckArrow.StickAtPoint(
+                    endPoint,
+                    direction,
+                    didHit ? validHit.collider : null,
+                    combatData.HitscanDamage,
+                    arrowInventory,
+                    transform,
+                    combatData
+                );
+            }
         }
 
         private void StartNockingRoutine()

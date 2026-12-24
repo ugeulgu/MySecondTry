@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using MySecondTry.Core;
 
 namespace MySecondTry.Combat
 {
@@ -16,10 +17,17 @@ namespace MySecondTry.Combat
         private Rigidbody2D rb;
         private Collider2D arrowCollider;
         private Collider2D ownerCollider;
+        private ArrowInventory ownerInventory;
+        private Transform ownerTransform;
+        private BowCombatData combatData;
+        private ArrowRecallController recallController;
+
         private bool hasStuck;
         private float damage;
+        private float flightTimer;
 
         public float Damage => damage;
+        public BowCombatData CombatData => combatData;
 
         public event Action<Collider2D, Vector2> OnArrowHit;
 
@@ -27,6 +35,11 @@ namespace MySecondTry.Combat
         {
             rb = GetComponent<Rigidbody2D>();
             arrowCollider = GetComponent<Collider2D>();
+            recallController = GetComponent<ArrowRecallController>();
+            if (recallController == null)
+            {
+                recallController = gameObject.AddComponent<ArrowRecallController>();
+            }
         }
 
         public void Launch(
@@ -35,11 +48,18 @@ namespace MySecondTry.Combat
             float gravityScale,
             float arrowDamage,
             float lifetime,
-            Collider2D shooterCollider = null)
+            Collider2D shooterCollider = null,
+            ArrowInventory inventory = null,
+            Transform shooterTransform = null,
+            BowCombatData data = null)
         {
             damage = arrowDamage;
             ownerCollider = shooterCollider;
+            ownerInventory = inventory;
+            ownerTransform = shooterTransform;
+            combatData = data;
             hasStuck = false;
+            flightTimer = 0f;
 
             if (arrowCollider != null && ownerCollider != null)
             {
@@ -51,12 +71,60 @@ namespace MySecondTry.Combat
             rb.linearVelocity = direction.normalized * speed;
 
             UpdateRotation(direction);
-            Destroy(gameObject, lifetime);
+        }
+
+        public void StickAtPoint(
+            Vector2 position,
+            Vector2 direction,
+            Collider2D target,
+            float arrowDamage,
+            ArrowInventory inventory,
+            Transform shooterTransform,
+            BowCombatData data)
+        {
+            transform.position = new Vector3(position.x, position.y, 0f);
+            damage = arrowDamage;
+            ownerInventory = inventory;
+            ownerTransform = shooterTransform;
+            combatData = data;
+            UpdateRotation(direction);
+
+            if (target != null)
+            {
+                StickIntoTarget(target, direction.normalized);
+            }
+            else
+            {
+                hasStuck = true;
+                FreezePhysics();
+                float delay = combatData != null ? combatData.GroundRecallDelay : 4.0f;
+                recallController.BeginStuckInEnvironment(ownerInventory, ownerTransform, combatData, delay, true);
+            }
+        }
+
+        public void DislodgeFromEnemy(Vector2 popVelocity, float recallDelay)
+        {
+            recallController.BeginDislodgedFromEnemy(ownerInventory, ownerTransform, combatData, popVelocity, recallDelay);
         }
 
         private void FixedUpdate()
         {
-            if (hasStuck || !rotateAlongVelocity)
+            if (hasStuck)
+            {
+                return;
+            }
+
+            flightTimer += Time.fixedDeltaTime;
+            float maxFlight = combatData != null ? combatData.MaxUnstuckFlightTime : 4.0f;
+            if (flightTimer >= maxFlight)
+            {
+                hasStuck = true;
+                FreezePhysics();
+                recallController.BeginImmediateRecall(ownerInventory, ownerTransform, combatData);
+                return;
+            }
+
+            if (!rotateAlongVelocity)
             {
                 return;
             }
@@ -86,12 +154,34 @@ namespace MySecondTry.Combat
                 return;
             }
 
-            StickIntoTarget(other);
+            Vector2 impactDir = rb.linearVelocity.sqrMagnitude > 0.01f ? rb.linearVelocity.normalized : (Vector2)transform.right;
+            StickIntoTarget(other, impactDir);
         }
 
-        private void StickIntoTarget(Collider2D target)
+        private void StickIntoTarget(Collider2D target, Vector2 hitDirection)
         {
             hasStuck = true;
+            FreezePhysics();
+
+            IDamageable damageable = target.GetComponentInParent<IDamageable>();
+            damageable?.TakeDamage(damage, hitDirection);
+
+            EmbeddedArrowTracker tracker = target.GetComponentInParent<EmbeddedArrowTracker>();
+            if (tracker != null)
+            {
+                tracker.RegisterEmbeddedArrow(this);
+            }
+            else
+            {
+                float delay = combatData != null ? combatData.GroundRecallDelay : 4.0f;
+                recallController.BeginStuckInEnvironment(ownerInventory, ownerTransform, combatData, delay, true);
+            }
+
+            OnArrowHit?.Invoke(target, transform.position);
+        }
+
+        private void FreezePhysics()
+        {
             rb.linearVelocity = Vector2.zero;
             rb.angularVelocity = 0f;
             rb.gravityScale = 0f;
@@ -101,8 +191,6 @@ namespace MySecondTry.Combat
             {
                 arrowCollider.enabled = false;
             }
-
-            OnArrowHit?.Invoke(target, transform.position);
         }
 
         private void UpdateRotation(Vector2 velocity)

@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 98e80dddcddc4314d878dc0e3de7e5b9, type: 3}
+  m_Name: MeleeCombatData
+  m_EditorClassIdentifier: Assembly-CSharp::MySecondTry.Combat.MeleeCombatData
+  attack1Damage: 8
+  attack2Damage: 12
+  attackCooldown: 0.5
+  comboResetWindow: 1
+  hitboxActiveDuration: 0.14
+  hitboxOffset: {x: 0.95, y: 0}
+  hitboxSize: {x: 1.4, y: 1.2}
+  enemyLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  groundAttackMoveSpeedMultiplier: 0.29
+  showDebugHitbox: 1
+  attack1DebugColor: {r: 1, g: 0.55, b: 0.1, a: 0.45}
+  attack2DebugColor: {r: 0.2, g: 0.75, b: 1, a: 0.45}

@@ -119,6 +119,64 @@ namespace MySecondTry.Combat
         [Min(1f)]
         [SerializeField] private float shakeFrequency = 45f;
 
+        [Header("화살 자동 회수 & 트레일 (Arrow Recall)")]
+        [Tooltip("벽이나 바닥에 박힌 화살이 자동으로 플레이어에게 날아오기까지 기다리는 시간(초)")]
+        [Min(0.1f)]
+        [SerializeField] private float groundRecallDelay = 4.0f;
+
+        [Tooltip("적에게서 몸통박치기로 뽑혀 나온 화살이 바닥에 떨어진 뒤 자동으로 날아오기까지 기다리는 시간(초)")]
+        [Min(0.05f)]
+        [SerializeField] private float dislodgedRecallDelay = 0.5f;
+
+        [Tooltip("벽/바닥에 박힌 화살에 플레이어가 직접 가까이 갔을 때 즉시 주워지는 거리")]
+        [Min(0.1f)]
+        [SerializeField] private float manualPickupRadius = 1.0f;
+
+        [Tooltip("허공으로 날아가 아무 곳에도 안 박힌 화살이 자동 회수로 전환되는 최대 비행 시간(초)")]
+        [Min(0.5f)]
+        [SerializeField] private float maxUnstuckFlightTime = 4.0f;
+
+        [Tooltip("자동 회수 시작 시 화살이 플레이어 쪽으로 날아가는 초기 속도")]
+        [Min(1f)]
+        [SerializeField] private float recallStartSpeed = 12f;
+
+        [Tooltip("자동 회수 중 화살이 플레이어를 향해 빨라지는 가속도")]
+        [Min(0f)]
+        [SerializeField] private float recallAcceleration = 45f;
+
+        [Tooltip("자동 회수 화살이 남기는 그라데이션 트레일이 사라지는 시간(초)")]
+        [Min(0.05f)]
+        [SerializeField] private float recallTrailTime = 0.5f;
+
+        [Tooltip("자동 회수 트레일의 시작 굵기")]
+        [Min(0.01f)]
+        [SerializeField] private float recallTrailWidth = 0.14f;
+
+        [Tooltip("자동 회수 트레일의 시작 색상")]
+        [SerializeField] private Color recallTrailStartColor = new Color(1f, 0.92f, 0.55f, 0.9f);
+
+        [Tooltip("자동 회수 트레일의 끝 색상 (알파 0이면 자연스럽게 투명해짐)")]
+        [SerializeField] private Color recallTrailEndColor = new Color(1f, 0.6f, 0.2f, 0f);
+
+        [Tooltip("회수 중인 화살 주변에 은은하게 나는 빛 색상")]
+        [SerializeField] private Color recallGlowColor = new Color(1f, 0.95f, 0.7f, 0.45f);
+
+        [Tooltip("회수 중인 화살 주변 빛의 크기")]
+        [Min(0.1f)]
+        [SerializeField] private float recallGlowSize = 1.1f;
+
+        [Tooltip("적에게서 뽑혀 나온 화살이 튕겨 나가는 최소 힘")]
+        [Min(0f)]
+        [SerializeField] private float dislodgedPopForceMin = 4f;
+
+        [Tooltip("적에게서 뽑혀 나온 화살이 튕겨 나가는 최대 힘")]
+        [Min(0f)]
+        [SerializeField] private float dislodgedPopForceMax = 7.5f;
+
+        [Tooltip("적에게서 뽑혀 나온 화살이 떨어질 때 적용되는 중력 배율")]
+        [Min(0f)]
+        [SerializeField] private float dislodgedGravityScale = 2.2f;
+
         public int MaxArrows => maxArrows;
         public int StartingArrows => Mathf.Clamp(startingArrows, 0, maxArrows);
 
@@ -154,5 +212,21 @@ namespace MySecondTry.Combat
         public Color FlashColor => flashColor;
         public float ShakeAmplitude => shakeAmplitude;
         public float ShakeFrequency => shakeFrequency;
+
+        public float GroundRecallDelay => groundRecallDelay;
+        public float DislodgedRecallDelay => dislodgedRecallDelay;
+        public float ManualPickupRadius => manualPickupRadius;
+        public float MaxUnstuckFlightTime => maxUnstuckFlightTime;
+        public float RecallStartSpeed => recallStartSpeed;
+        public float RecallAcceleration => recallAcceleration;
+        public float RecallTrailTime => recallTrailTime;
+        public float RecallTrailWidth => recallTrailWidth;
+        public Color RecallTrailStartColor => recallTrailStartColor;
+        public Color RecallTrailEndColor => recallTrailEndColor;
+        public Color RecallGlowColor => recallGlowColor;
+        public float RecallGlowSize => recallGlowSize;
+        public float DislodgedPopForceMin => dislodgedPopForceMin;
+        public float DislodgedPopForceMax => dislodgedPopForceMax;
+        public float DislodgedGravityScale => dislodgedGravityScale;
     }
 }
