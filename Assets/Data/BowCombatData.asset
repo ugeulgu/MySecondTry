@@ -14,9 +14,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::MySecondTry.Combat.BowCombatData
   maxArrows: 5
   startingArrows: 5
-  normalArrowSpeed: 18
-  normalArrowGravityScale: 1.5
-  normalArrowDamage: 10
+  normalArrowSpeed: 30
+  normalArrowGravityScale: 1
+  normalArrowDamage: 7
   arrowLifetime: 8
   fullChargeTime: 1
   hitscanDamage: 30
@@ -45,3 +45,18 @@ MonoBehaviour:
   flashColor: {r: 1, g: 1, b: 1, a: 1}
   shakeAmplitude: 0.1
   shakeFrequency: 45
+  groundRecallDelay: 4
+  dislodgedRecallDelay: 0.5
+  manualPickupRadius: 1
+  maxUnstuckFlightTime: 4
+  recallStartSpeed: 12
+  recallAcceleration: 45
+  recallTrailTime: 0.5
+  recallTrailWidth: 0.14
+  recallTrailStartColor: {r: 1, g: 0.92, b: 0.55, a: 0.9}
+  recallTrailEndColor: {r: 1, g: 0.6, b: 0.2, a: 0}
+  recallGlowColor: {r: 1, g: 0.95, b: 0.7, a: 0.45}
+  recallGlowSize: 1.1
+  dislodgedPopForceMin: 4
+  dislodgedPopForceMax: 7.5
+  dislodgedGravityScale: 2.2

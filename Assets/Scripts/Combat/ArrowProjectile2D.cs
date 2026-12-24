@@ -143,7 +143,7 @@ namespace MySecondTry.Combat
                 return;
             }
 
-            if (other == ownerCollider)
+            if (other == ownerCollider || other.isTrigger || other.GetComponentInParent<ArrowProjectile2D>() != null)
             {
                 return;
             }
@@ -161,6 +161,30 @@ namespace MySecondTry.Combat
         private void StickIntoTarget(Collider2D target, Vector2 hitDirection)
         {
             hasStuck = true;
+
+            WallSurface wallSurface = target.GetComponentInParent<WallSurface>();
+            if (wallSurface != null && !wallSurface.AllowsArrowStick)
+            {
+                float delay = combatData != null ? combatData.GroundRecallDelay : 4.0f;
+                Vector2 bounceDir = new Vector2(-Mathf.Sign(hitDirection.x != 0f ? hitDirection.x : 1f) * 0.7f, 0.75f).normalized;
+                float bounceSpeed = combatData != null
+                    ? UnityEngine.Random.Range(combatData.DislodgedPopForceMin, combatData.DislodgedPopForceMax)
+                    : 5.5f;
+
+                if (arrowCollider != null && ownerTransform != null)
+                {
+                    Collider2D ownerCol = ownerTransform.GetComponent<Collider2D>();
+                    if (ownerCol != null)
+                    {
+                        Physics2D.IgnoreCollision(arrowCollider, ownerCol, true);
+                    }
+                }
+
+                recallController.BeginBouncedOffWall(ownerInventory, ownerTransform, combatData, bounceDir * bounceSpeed, delay);
+                OnArrowHit?.Invoke(target, transform.position);
+                return;
+            }
+
             FreezePhysics();
 
             IDamageable damageable = target.GetComponentInParent<IDamageable>();

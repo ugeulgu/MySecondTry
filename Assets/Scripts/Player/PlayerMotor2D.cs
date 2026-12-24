@@ -12,6 +12,7 @@ namespace MySecondTry.Player
         [SerializeField] private PlayerGroundCheck groundCheck;
         [SerializeField] private PlayerDash2D dashController;
         [SerializeField] private PlayerFacing facing;
+        [SerializeField] private PlayerWallCling2D wallCling;
 
         [Header("Input Deadzone")]
         [Tooltip("수평 이동 입력을 0으로 간주할 데드존")]
@@ -37,6 +38,7 @@ namespace MySecondTry.Player
             if (groundCheck == null) groundCheck = GetComponent<PlayerGroundCheck>();
             if (dashController == null) dashController = GetComponent<PlayerDash2D>();
             if (facing == null) facing = GetComponent<PlayerFacing>();
+            if (wallCling == null) wallCling = GetComponent<PlayerWallCling2D>();
 
             if (movementData != null)
             {
@@ -85,6 +87,12 @@ namespace MySecondTry.Player
             fallGravityMultiplierOverride = 1f;
         }
 
+        public void ConsumePendingJumpPress()
+        {
+            hasUnconsumedJumpPress = false;
+            coyoteTimer = 0f;
+        }
+
         public void ApplyExternalImpulse(Vector2 impulseVelocity, float controlLockDuration = 0.12f)
         {
             if (movementData != null)
@@ -126,11 +134,19 @@ namespace MySecondTry.Player
                 return;
             }
 
+            if (wallCling != null && wallCling.IsWallClinging)
+            {
+                return;
+            }
+
             bool isWithinStepDashJumpWindow = dashController != null
                 && (dashController.IsStepDashing
                     || (Time.time - dashController.LastStepDashEndTime) <= movementData.StepDashJumpWindow);
 
-            if (hasUnconsumedJumpPress && isJumpHeld && coyoteTimer > 0f && isWithinStepDashJumpWindow)
+            bool canDashJumpFromGroundOrWall = coyoteTimer > 0f
+                || (dashController != null && dashController.HasPendingWallStepDashJump);
+
+            if (hasUnconsumedJumpPress && isJumpHeld && isWithinStepDashJumpWindow && canDashJumpFromGroundOrWall)
             {
                 int dashDir = dashController.IsStepDashing
                     ? dashController.ActionDirection
@@ -140,6 +156,8 @@ namespace MySecondTry.Player
                 {
                     dashController.CancelActiveAction(applyEndVelocityMultiplier: false);
                 }
+
+                dashController.ConsumeWallStepDashJump();
 
                 float dashJumpVx = dashDir * movementData.StepDashSpeed * movementData.StepDashJumpSpeedMultiplier;
                 float dashJumpVy = movementData.JumpVelocity * movementData.StepDashJumpVerticalMultiplier;

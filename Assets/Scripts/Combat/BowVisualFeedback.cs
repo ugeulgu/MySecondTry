@@ -73,9 +73,9 @@ namespace MySecondTry.Combat
                 bowSpriteRenderer.color = combatData.FlashColor;
             }
 
-            if (fullChargeParticles != null && !fullChargeParticles.isPlaying)
+            if (fullChargeParticles != null && !fullChargeParticles.isEmitting)
             {
-                fullChargeParticles.Play();
+                fullChargeParticles.Play(true);
             }
         }
 
@@ -90,7 +90,7 @@ namespace MySecondTry.Combat
                 bowSpriteRenderer.transform.localPosition = originalBowLocalPos;
             }
 
-            if (fullChargeParticles != null && fullChargeParticles.isPlaying)
+            if (fullChargeParticles != null && fullChargeParticles.isEmitting)
             {
                 fullChargeParticles.Stop(true, ParticleSystemStopBehavior.StopEmitting);
             }

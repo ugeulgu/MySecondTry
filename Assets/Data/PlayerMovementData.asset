@@ -35,8 +35,12 @@ MonoBehaviour:
   stepDashSpeed: 20
   stepDashDuration: 0.1
   stepDashCooldown: 0.35
-  stepDashEndVelocityMultiplier: 0.4
+  stepDashEndVelocityMultiplier: 0.6
   stepDashGravityScale: 0
   doubleTapWindow: 0.25
   allowAirStepDash: 1
   maxAirStepDashes: 1
+  stepDashJumpWindow: 0.1
+  stepDashJumpSpeedMultiplier: 1
+  stepDashJumpVerticalMultiplier: 1
+  highSpeedAirDrag: 4

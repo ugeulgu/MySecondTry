@@ -60,6 +60,7 @@ namespace MySecondTry.Combat
             : 0f;
 
         public event Action<RaycastHit2D, float> OnHitscanHit;
+        public event Action<bool> OnArrowFired;
 
         private void Awake()
         {
@@ -272,6 +273,7 @@ namespace MySecondTry.Combat
                 FireNormalArrow();
             }
 
+            OnArrowFired?.Invoke(wasFullCharged);
             StartNockingRoutine();
         }
 

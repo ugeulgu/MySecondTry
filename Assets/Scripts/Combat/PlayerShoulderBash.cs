@@ -1,5 +1,7 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
+using MySecondTry.Core;
 using MySecondTry.Player;
 
 namespace MySecondTry.Combat
@@ -49,6 +51,10 @@ namespace MySecondTry.Combat
         [Min(0.05f)]
         [SerializeField] private float fallbackEnemyMass = 1.0f;
 
+        [Tooltip("나무벽·강철벽에 몸통박치기했을 때 플레이어가 튕겨나는 반동 배율")]
+        [Min(0f)]
+        [SerializeField] private float wallBashRecoilMultiplier = 0.85f;
+
         [Header("몸통박치기 판정 설정")]
         [Tooltip("캐릭터 중심 기준 몸통박치기 판정 박스 오프셋 (X는 대시 방향에 따라 자동 반전)")]
         [SerializeField] private Vector2 bashBoxOffset = new Vector2(0.45f, 0f);
@@ -68,6 +74,8 @@ namespace MySecondTry.Combat
         private bool isBashFromDashJump;
         private float dashJumpGraceTimer;
         private int bashDirection = 1;
+
+        public event Action<float> OnBashImpact;
 
         private void Awake()
         {
@@ -152,6 +160,21 @@ namespace MySecondTry.Combat
 
                 EmbeddedArrowTracker tracker = col.GetComponentInParent<EmbeddedArrowTracker>();
                 KnockbackReceiver2D knockbackReceiver = col.GetComponentInParent<KnockbackReceiver2D>();
+                WallSurface wallSurface = col.GetComponentInParent<WallSurface>();
+
+                if (wallSurface != null && wallSurface.BashReaction == WallBashReaction.KnockbackPlayer)
+                {
+                    if (bashedTargetsThisDash.Contains(wallSurface.transform))
+                    {
+                        continue;
+                    }
+
+                    bashedTargetsThisDash.Add(wallSurface.transform);
+                    ApplyWallBashRecoil();
+                    EndBash();
+                    break;
+                }
+
                 if (tracker == null && knockbackReceiver == null)
                 {
                     continue;
@@ -202,6 +225,22 @@ namespace MySecondTry.Combat
             float playerHorizontal = -bashDirection * baseBashForce * playerRatio * playerRecoilMultiplier;
             float playerVertical = playerRecoilUpwardLift * playerRatio;
             motor?.ApplyExternalImpulse(new Vector2(playerHorizontal, playerVertical), playerRecoilControlLockDuration);
+            OnBashImpact?.Invoke(playerRatio);
+        }
+
+        private void ApplyWallBashRecoil()
+        {
+            if (dashController != null && dashController.IsStepDashing)
+            {
+                dashController.CancelActiveAction(applyEndVelocityMultiplier: false);
+            }
+
+            dashController?.ConsumeAllAirStepDashes(Mathf.Max(0.15f, playerRecoilControlLockDuration));
+
+            float playerHorizontal = -bashDirection * baseBashForce * playerRecoilMultiplier * wallBashRecoilMultiplier;
+            float playerVertical = playerRecoilUpwardLift * wallBashRecoilMultiplier;
+            motor?.ApplyExternalImpulse(new Vector2(playerHorizontal, playerVertical), playerRecoilControlLockDuration);
+            OnBashImpact?.Invoke(1f);
         }
 
         private void HandleStepDashStarted(int direction)

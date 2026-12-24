@@ -94,6 +94,37 @@ namespace MySecondTry.Combat
             }
         }
 
+        public void BeginBouncedOffWall(
+            ArrowInventory inventory,
+            Transform player,
+            BowCombatData data,
+            Vector2 bounceVelocity,
+            float delaySeconds)
+        {
+            targetInventory = inventory;
+            playerTransform = player;
+            combatData = data;
+            waitTimer = Mathf.Max(0f, delaySeconds);
+            allowManualPickup = true;
+            state = RecallState.WaitingToRecall;
+
+            transform.SetParent(null, true);
+
+            if (arrowCollider != null)
+            {
+                arrowCollider.enabled = true;
+                arrowCollider.isTrigger = false;
+            }
+
+            if (rb != null)
+            {
+                rb.bodyType = RigidbodyType2D.Dynamic;
+                rb.gravityScale = data != null ? data.DislodgedGravityScale : 2.2f;
+                rb.linearVelocity = bounceVelocity;
+                rb.angularVelocity = Random.Range(-540f, 540f);
+            }
+        }
+
         public void BeginImmediateRecall(ArrowInventory inventory, Transform player, BowCombatData data)
         {
             targetInventory = inventory;

@@ -18,6 +18,7 @@ namespace MySecondTry.Player
         [SerializeField] private PlayerInputReader inputReader;
         [SerializeField] private PlayerGroundCheck groundCheck;
         [SerializeField] private PlayerFacing facing;
+        [SerializeField] private PlayerWallCling2D wallCling;
 
         private Rigidbody2D rb;
 
@@ -34,6 +35,7 @@ namespace MySecondTry.Player
         public int ActionDirection { get; private set; } = 1;
         public float LastStepDashEndTime { get; private set; } = -999f;
         public int LastStepDashDirection { get; private set; } = 1;
+        public bool HasPendingWallStepDashJump { get; private set; }
 
         public event Action<int> OnRollStarted;
         public event Action OnRollEnded;
@@ -47,6 +49,7 @@ namespace MySecondTry.Player
             if (inputReader == null) inputReader = GetComponent<PlayerInputReader>();
             if (groundCheck == null) groundCheck = GetComponent<PlayerGroundCheck>();
             if (facing == null) facing = GetComponent<PlayerFacing>();
+            if (wallCling == null) wallCling = GetComponent<PlayerWallCling2D>();
         }
 
         private void OnEnable()
@@ -148,21 +151,42 @@ namespace MySecondTry.Player
                 return;
             }
 
-            bool isGrounded = groundCheck == null || groundCheck.IsGrounded;
-            if (!isGrounded)
+            int normalizedDir = direction > 0 ? 1 : -1;
+            bool startedFromWall = false;
+
+            if (wallCling != null && wallCling.IsWallClinging)
             {
-                if (!movementData.AllowAirStepDash || remainingAirStepDashes <= 0)
+                if (normalizedDir != -wallCling.ClingWallDirection)
                 {
                     return;
                 }
 
-                remainingAirStepDashes--;
+                wallCling.ReleaseWallCling(wallCling.WallReclingCooldown);
+                startedFromWall = true;
+            }
+            else
+            {
+                bool isGrounded = groundCheck == null || groundCheck.IsGrounded;
+                if (!isGrounded)
+                {
+                    if (!movementData.AllowAirStepDash || remainingAirStepDashes <= 0)
+                    {
+                        return;
+                    }
+
+                    remainingAirStepDashes--;
+                }
             }
 
-            int normalizedDir = direction > 0 ? 1 : -1;
+            HasPendingWallStepDashJump = startedFromWall;
             StartAction(MobilityActionType.StepDash, normalizedDir, movementData.StepDashDuration);
             stepDashCooldownTimer = movementData.StepDashCooldown;
             OnStepDashStarted?.Invoke(normalizedDir);
+        }
+
+        public void ConsumeWallStepDashJump()
+        {
+            HasPendingWallStepDashJump = false;
         }
 
         private int ResolveRollDirection()
