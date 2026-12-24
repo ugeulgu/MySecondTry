@@ -1,0 +1,195 @@
+using UnityEngine;
+
+namespace MySecondTry.Player
+{
+    [RequireComponent(typeof(Rigidbody2D))]
+    public class PlayerMotor2D : MonoBehaviour
+    {
+        [Header("References")]
+        [SerializeField] private PlayerMovementData movementData;
+        [SerializeField] private PlayerInputReader inputReader;
+        [SerializeField] private PlayerGroundCheck groundCheck;
+        [SerializeField] private PlayerDash2D dashController;
+        [SerializeField] private PlayerFacing facing;
+
+        [Header("Input Deadzone")]
+        [Tooltip("수평 이동 입력을 0으로 간주할 데드존")]
+        [Range(0.001f, 0.2f)]
+        [SerializeField] private float horizontalDeadzone = 0.01f;
+
+        private Rigidbody2D rb;
+        private float coyoteTimer;
+        private float jumpBufferTimer;
+        private float moveSpeedMultiplier = 1f;
+
+        private void Awake()
+        {
+            rb = GetComponent<Rigidbody2D>();
+
+            if (inputReader == null) inputReader = GetComponent<PlayerInputReader>();
+            if (groundCheck == null) groundCheck = GetComponent<PlayerGroundCheck>();
+            if (dashController == null) dashController = GetComponent<PlayerDash2D>();
+            if (facing == null) facing = GetComponent<PlayerFacing>();
+
+            if (movementData != null)
+            {
+                rb.gravityScale = movementData.BaseGravityScale;
+            }
+        }
+
+        private void OnEnable()
+        {
+            if (inputReader != null)
+            {
+                inputReader.OnJumpPressed += HandleJumpPressed;
+                inputReader.OnJumpReleased += HandleJumpReleased;
+            }
+        }
+
+        private void OnDisable()
+        {
+            if (inputReader != null)
+            {
+                inputReader.OnJumpPressed -= HandleJumpPressed;
+                inputReader.OnJumpReleased -= HandleJumpReleased;
+            }
+        }
+
+        public void SetMoveSpeedMultiplier(float multiplier)
+        {
+            moveSpeedMultiplier = Mathf.Max(0f, multiplier);
+        }
+
+        public void ResetMoveSpeedMultiplier()
+        {
+            moveSpeedMultiplier = 1f;
+        }
+
+        private void Update()
+        {
+            if (movementData == null)
+            {
+                return;
+            }
+
+            bool isGrounded = groundCheck != null && groundCheck.IsGrounded;
+            if (isGrounded)
+            {
+                coyoteTimer = movementData.CoyoteTime;
+            }
+            else if (coyoteTimer > 0f)
+            {
+                coyoteTimer -= Time.deltaTime;
+            }
+
+            if (jumpBufferTimer > 0f)
+            {
+                jumpBufferTimer -= Time.deltaTime;
+            }
+        }
+
+        private void FixedUpdate()
+        {
+            if (movementData == null)
+            {
+                return;
+            }
+
+            if (dashController != null && dashController.IsPerformingAction)
+            {
+                return;
+            }
+
+            Vector2 velocity = rb.linearVelocity;
+            bool isGrounded = groundCheck != null && groundCheck.IsGrounded;
+            float inputX = inputReader != null ? inputReader.HorizontalInput : 0f;
+
+            velocity.x = ComputeHorizontalVelocity(velocity.x, inputX, isGrounded);
+
+            if (jumpBufferTimer > 0f && coyoteTimer > 0f)
+            {
+                velocity.y = movementData.JumpVelocity;
+                jumpBufferTimer = 0f;
+                coyoteTimer = 0f;
+            }
+
+            ApplyGravitySettings(velocity.y);
+            velocity.y = Mathf.Max(velocity.y, -movementData.MaxFallSpeed);
+
+            rb.linearVelocity = velocity;
+            facing?.UpdateFacingFromInput(inputX);
+        }
+
+        private float ComputeHorizontalVelocity(float currentVx, float inputX, bool isGrounded)
+        {
+            bool hasInput = Mathf.Abs(inputX) > horizontalDeadzone;
+            float targetSpeed = hasInput ? inputX * movementData.MaxMoveSpeed * moveSpeedMultiplier : 0f;
+
+            float accelerationRate;
+            if (hasInput)
+            {
+                bool isTurning = Mathf.Abs(currentVx) > horizontalDeadzone
+                    && Mathf.Sign(inputX) != Mathf.Sign(currentVx);
+
+                if (isGrounded)
+                {
+                    accelerationRate = isTurning
+                        ? movementData.GroundTurnAcceleration
+                        : movementData.GroundAcceleration;
+                }
+                else
+                {
+                    accelerationRate = isTurning
+                        ? movementData.AirTurnAcceleration
+                        : movementData.AirAcceleration;
+                }
+            }
+            else
+            {
+                accelerationRate = isGrounded
+                    ? movementData.GroundDeceleration
+                    : movementData.AirDeceleration;
+            }
+
+            return Mathf.MoveTowards(currentVx, targetSpeed, accelerationRate * Time.fixedDeltaTime);
+        }
+
+        private void ApplyGravitySettings(float verticalVelocity)
+        {
+            rb.gravityScale = verticalVelocity < 0f
+                ? movementData.BaseGravityScale * movementData.FallGravityMultiplier
+                : movementData.BaseGravityScale;
+        }
+
+        private void HandleJumpPressed()
+        {
+            if (movementData == null)
+            {
+                return;
+            }
+
+            jumpBufferTimer = movementData.JumpBufferTime;
+        }
+
+        private void HandleJumpReleased()
+        {
+            if (movementData == null)
+            {
+                return;
+            }
+
+            if (dashController != null && dashController.IsPerformingAction)
+            {
+                return;
+            }
+
+            if (rb.linearVelocity.y > 0f)
+            {
+                rb.linearVelocity = new Vector2(
+                    rb.linearVelocity.x,
+                    rb.linearVelocity.y * movementData.JumpCutMultiplier
+                );
+            }
+        }
+    }
+}
