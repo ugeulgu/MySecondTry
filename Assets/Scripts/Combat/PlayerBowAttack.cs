@@ -46,6 +46,10 @@ namespace MySecondTry.Combat
         [Tooltip("풀차지 붉은 레이저에 쓸 머티리얼 (비워두면 기본 스프라이트 셰이더 자동 사용)")]
         [SerializeField] private Material optionalLaserMaterial;
 
+        [Header("차지샷 모드 설정 (Q 키 토글)")]
+        [Tooltip("체크하면 좌클릭 유지 시 풀차지 히트스캔이 활성화됩니다 (게임 중 Q 키로 언제든 ON/OFF 전환 가능)")]
+        [SerializeField] private bool isChargeModeEnabled = true;
+
         private Collider2D playerCollider;
         private Rigidbody2D playerRb;
         private PlayerGroundCheck groundCheck;
@@ -60,6 +64,7 @@ namespace MySecondTry.Combat
 
         public bool IsCharging => isCharging;
         public bool IsFullCharged => isFullCharged;
+        public bool IsChargeModeEnabled => isChargeModeEnabled;
         public bool IsNocking => nockTimer > 0f;
         public float ChargeProgress => combatData != null && combatData.FullChargeTime > 0f
             ? Mathf.Clamp01(chargeTimer / combatData.FullChargeTime)
@@ -67,6 +72,7 @@ namespace MySecondTry.Combat
 
         public event Action<RaycastHit2D, float> OnHitscanHit;
         public event Action<bool> OnArrowFired;
+        public event Action<bool> OnChargeModeChanged;
 
         private void Awake()
         {
@@ -91,6 +97,7 @@ namespace MySecondTry.Combat
             {
                 inputReader.OnBowPressed += HandleBowPressed;
                 inputReader.OnBowReleased += HandleBowReleased;
+                inputReader.OnToggleChargeModePressed += HandleToggleChargeMode;
             }
 
             if (motor != null)
@@ -116,6 +123,7 @@ namespace MySecondTry.Combat
             {
                 inputReader.OnBowPressed -= HandleBowPressed;
                 inputReader.OnBowReleased -= HandleBowReleased;
+                inputReader.OnToggleChargeModePressed -= HandleToggleChargeMode;
             }
 
             if (motor != null)
@@ -231,12 +239,15 @@ namespace MySecondTry.Combat
 
         private void UpdateChargingState()
         {
-            chargeTimer += Time.deltaTime;
-
-            if (!isFullCharged && chargeTimer >= combatData.FullChargeTime)
+            if (isChargeModeEnabled)
             {
-                isFullCharged = true;
-                bowVisualFeedback?.TriggerFullChargeReached();
+                chargeTimer += Time.deltaTime;
+
+                if (!isFullCharged && chargeTimer >= combatData.FullChargeTime)
+                {
+                    isFullCharged = true;
+                    bowVisualFeedback?.TriggerFullChargeReached();
+                }
             }
 
             Vector2 origin = GetFireOrigin();
@@ -248,6 +259,21 @@ namespace MySecondTry.Combat
             {
                 trajectoryPreview?.ShowParabolic(origin, currentAimDirection, transform);
             }
+        }
+
+        private void HandleToggleChargeMode()
+        {
+            isChargeModeEnabled = !isChargeModeEnabled;
+
+            if (!isChargeModeEnabled && isCharging)
+            {
+                chargeTimer = 0f;
+                isFullCharged = false;
+                bowVisualFeedback?.StopChargeFeedback();
+            }
+
+            Debug.Log($"[PlayerBowAttack] 차지샷 모드: {(isChargeModeEnabled ? "ON" : "OFF")}", this);
+            OnChargeModeChanged?.Invoke(isChargeModeEnabled);
         }
 
         private void HandleBowPressed()

@@ -32,6 +32,8 @@ namespace MySecondTry.Player
         [SerializeField] private string recallArrowsActionName = "RecallArrows";
         [Tooltip("퍼즐 영역 리셋 액션 이름 (기본: H)")]
         [SerializeField] private string resetPuzzleActionName = "ResetPuzzle";
+        [Tooltip("활 차지샷 활성화 ON/OFF 전환 액션 이름 (기본: Q)")]
+        [SerializeField] private string toggleChargeModeActionName = "ToggleChargeMode";
 
         [Header("Double-Tap Detection")]
         [Tooltip("좌/우 방향 입력으로 인정할 최소 축 크기")]
@@ -51,6 +53,7 @@ namespace MySecondTry.Player
         private InputAction meleeAttackAction;
         private InputAction recallArrowsAction;
         private InputAction resetPuzzleAction;
+        private InputAction toggleChargeModeAction;
 
         private int previousHorizontalSign;
         private int lastTapDirection;
@@ -71,6 +74,7 @@ namespace MySecondTry.Player
         public event Action OnBowPressed;
         public event Action OnBowReleased;
         public event Action OnMeleePressed;
+        public event Action OnToggleChargeModePressed;
 
         private void Awake()
         {
@@ -95,6 +99,7 @@ namespace MySecondTry.Player
             meleeAttackAction = playerMap.FindAction(meleeAttackActionName, throwIfNotFound: false);
             recallArrowsAction = playerMap.FindAction(recallArrowsActionName, throwIfNotFound: false);
             resetPuzzleAction = playerMap.FindAction(resetPuzzleActionName, throwIfNotFound: false);
+            toggleChargeModeAction = playerMap.FindAction(toggleChargeModeActionName, throwIfNotFound: false);
         }
 
         private void OnEnable()
@@ -126,6 +131,11 @@ namespace MySecondTry.Player
                 meleeAttackAction.performed += HandleMeleePerformed;
             }
 
+            if (toggleChargeModeAction != null)
+            {
+                toggleChargeModeAction.performed += HandleToggleChargeModePerformed;
+            }
+
             playerMap.Enable();
         }
 
@@ -151,6 +161,11 @@ namespace MySecondTry.Player
             if (meleeAttackAction != null)
             {
                 meleeAttackAction.performed -= HandleMeleePerformed;
+            }
+
+            if (toggleChargeModeAction != null)
+            {
+                toggleChargeModeAction.performed -= HandleToggleChargeModePerformed;
             }
 
             playerMap?.Disable();
@@ -236,6 +251,11 @@ namespace MySecondTry.Player
         private void HandleMeleePerformed(InputAction.CallbackContext context)
         {
             OnMeleePressed?.Invoke();
+        }
+
+        private void HandleToggleChargeModePerformed(InputAction.CallbackContext context)
+        {
+            OnToggleChargeModePressed?.Invoke();
         }
     }
 }
