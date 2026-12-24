@@ -28,6 +28,10 @@ namespace MySecondTry.Player
         [SerializeField] private string bowAttackActionName = "BowAttack";
         [Tooltip("근접 공격 액션 이름 (기본: 우클릭)")]
         [SerializeField] private string meleeAttackActionName = "MeleeAttack";
+        [Tooltip("퍼즐 영역 내 화살 일괄 회수 액션 이름 (기본: G)")]
+        [SerializeField] private string recallArrowsActionName = "RecallArrows";
+        [Tooltip("퍼즐 영역 리셋 액션 이름 (기본: H)")]
+        [SerializeField] private string resetPuzzleActionName = "ResetPuzzle";
 
         [Header("Double-Tap Detection")]
         [Tooltip("좌/우 방향 입력으로 인정할 최소 축 크기")]
@@ -45,6 +49,8 @@ namespace MySecondTry.Player
         private InputAction aimPositionAction;
         private InputAction bowAttackAction;
         private InputAction meleeAttackAction;
+        private InputAction recallArrowsAction;
+        private InputAction resetPuzzleAction;
 
         private int previousHorizontalSign;
         private int lastTapDirection;
@@ -52,8 +58,11 @@ namespace MySecondTry.Player
 
         public Vector2 MoveInput { get; private set; }
         public float HorizontalInput => MoveInput.x;
+        public float VerticalInput => MoveInput.y;
         public Vector2 AimScreenPosition { get; private set; }
         public bool IsBowHeld { get; private set; }
+        public bool IsRecallArrowsHeld => recallArrowsAction != null && recallArrowsAction.IsPressed();
+        public bool IsResetPuzzleHeld => resetPuzzleAction != null && resetPuzzleAction.IsPressed();
 
         public event Action OnJumpPressed;
         public event Action OnJumpReleased;
@@ -84,6 +93,8 @@ namespace MySecondTry.Player
             aimPositionAction = playerMap.FindAction(aimPositionActionName, throwIfNotFound: false);
             bowAttackAction = playerMap.FindAction(bowAttackActionName, throwIfNotFound: false);
             meleeAttackAction = playerMap.FindAction(meleeAttackActionName, throwIfNotFound: false);
+            recallArrowsAction = playerMap.FindAction(recallArrowsActionName, throwIfNotFound: false);
+            resetPuzzleAction = playerMap.FindAction(resetPuzzleActionName, throwIfNotFound: false);
         }
 
         private void OnEnable()

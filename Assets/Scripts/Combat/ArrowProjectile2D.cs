@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using MySecondTry.Core;
+using MySecondTry.Puzzle;
 
 namespace MySecondTry.Combat
 {
@@ -21,8 +22,10 @@ namespace MySecondTry.Combat
         private Transform ownerTransform;
         private BowCombatData combatData;
         private ArrowRecallController recallController;
+        private PuzzleZone2D puzzleZone;
 
         private bool hasStuck;
+        private bool isFullChargeShot;
         private float damage;
         private float flightTimer;
 
@@ -51,15 +54,21 @@ namespace MySecondTry.Combat
             Collider2D shooterCollider = null,
             ArrowInventory inventory = null,
             Transform shooterTransform = null,
-            BowCombatData data = null)
+            BowCombatData data = null,
+            PuzzleZone2D zone = null,
+            bool isFullCharge = false)
         {
             damage = arrowDamage;
             ownerCollider = shooterCollider;
             ownerInventory = inventory;
             ownerTransform = shooterTransform;
             combatData = data;
+            puzzleZone = zone;
+            isFullChargeShot = isFullCharge;
             hasStuck = false;
             flightTimer = 0f;
+
+            puzzleZone?.RegisterArrow(this);
 
             if (arrowCollider != null && ownerCollider != null)
             {
@@ -80,14 +89,20 @@ namespace MySecondTry.Combat
             float arrowDamage,
             ArrowInventory inventory,
             Transform shooterTransform,
-            BowCombatData data)
+            BowCombatData data,
+            PuzzleZone2D zone = null,
+            bool isFullCharge = false)
         {
             transform.position = new Vector3(position.x, position.y, 0f);
             damage = arrowDamage;
             ownerInventory = inventory;
             ownerTransform = shooterTransform;
             combatData = data;
+            puzzleZone = zone;
+            isFullChargeShot = isFullCharge;
             UpdateRotation(direction);
+
+            puzzleZone?.RegisterArrow(this);
 
             if (target != null)
             {
@@ -97,9 +112,21 @@ namespace MySecondTry.Combat
             {
                 hasStuck = true;
                 FreezePhysics();
-                float delay = combatData != null ? combatData.GroundRecallDelay : 4.0f;
-                recallController.BeginStuckInEnvironment(ownerInventory, ownerTransform, combatData, delay, true);
+
+                if (puzzleZone == null || puzzleZone.IsCleared)
+                {
+                    float delay = combatData != null ? combatData.GroundRecallDelay : 4.0f;
+                    recallController.BeginStuckInEnvironment(ownerInventory, ownerTransform, combatData, delay, true);
+                }
             }
+        }
+
+        public void ForceRecallFromPuzzle()
+        {
+            hasStuck = true;
+            puzzleZone = null;
+            FreezePhysics();
+            recallController.BeginImmediateRecall(ownerInventory, ownerTransform, combatData);
         }
 
         public void DislodgeFromEnemy(Vector2 popVelocity, float recallDelay)
@@ -114,14 +141,28 @@ namespace MySecondTry.Combat
                 return;
             }
 
-            flightTimer += Time.fixedDeltaTime;
-            float maxFlight = combatData != null ? combatData.MaxUnstuckFlightTime : 4.0f;
-            if (flightTimer >= maxFlight)
+            if (puzzleZone != null && !puzzleZone.IsCleared)
             {
-                hasStuck = true;
-                FreezePhysics();
-                recallController.BeginImmediateRecall(ownerInventory, ownerTransform, combatData);
-                return;
+                if (!puzzleZone.IsPointInsideBounds(transform.position))
+                {
+                    Vector2 clamped = puzzleZone.ClampPointToBounds(transform.position);
+                    transform.position = new Vector3(clamped.x, clamped.y, 0f);
+                    hasStuck = true;
+                    FreezePhysics();
+                    return;
+                }
+            }
+            else
+            {
+                flightTimer += Time.fixedDeltaTime;
+                float maxFlight = combatData != null ? combatData.MaxUnstuckFlightTime : 4.0f;
+                if (flightTimer >= maxFlight)
+                {
+                    hasStuck = true;
+                    FreezePhysics();
+                    recallController.BeginImmediateRecall(ownerInventory, ownerTransform, combatData);
+                    return;
+                }
             }
 
             if (!rotateAlongVelocity)
@@ -190,12 +231,15 @@ namespace MySecondTry.Combat
             IDamageable damageable = target.GetComponentInParent<IDamageable>();
             damageable?.TakeDamage(damage, hitDirection);
 
+            ArrowTargetSwitch targetSwitch = target.GetComponentInParent<ArrowTargetSwitch>();
+            targetSwitch?.HandleArrowHit(this, isFullChargeShot);
+
             EmbeddedArrowTracker tracker = target.GetComponentInParent<EmbeddedArrowTracker>();
             if (tracker != null)
             {
                 tracker.RegisterEmbeddedArrow(this);
             }
-            else
+            else if (puzzleZone == null || puzzleZone.IsCleared)
             {
                 float delay = combatData != null ? combatData.GroundRecallDelay : 4.0f;
                 recallController.BeginStuckInEnvironment(ownerInventory, ownerTransform, combatData, delay, true);

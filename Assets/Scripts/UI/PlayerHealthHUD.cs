@@ -2,6 +2,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 using MySecondTry.Combat;
+using MySecondTry.Player;
 
 namespace MySecondTry.UI
 {
@@ -61,6 +62,18 @@ namespace MySecondTry.UI
         private float targetFill = 1f;
         private float whiteFill = 1f;
         private float whiteDrainDelayTimer;
+
+        private void Awake()
+        {
+            if (playerHealth == null)
+            {
+                PlayerMotor2D player = FindFirstObjectByType<PlayerMotor2D>();
+                if (player != null)
+                {
+                    playerHealth = player.GetComponent<HealthComponent>();
+                }
+            }
+        }
 
         private void OnEnable()
         {

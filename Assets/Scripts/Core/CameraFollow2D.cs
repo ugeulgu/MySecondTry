@@ -120,6 +120,16 @@ namespace MySecondTry.Core
         {
             cam = GetComponent<Camera>();
             fixedCameraZ = transform.position.z;
+
+            if (target == null)
+            {
+                PlayerMotor2D player = FindFirstObjectByType<PlayerMotor2D>();
+                if (player != null)
+                {
+                    target = player.transform;
+                }
+            }
+
             CacheTargetComponents();
         }
 

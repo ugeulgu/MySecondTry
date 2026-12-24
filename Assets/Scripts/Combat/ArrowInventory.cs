@@ -9,15 +9,18 @@ namespace MySecondTry.Combat
         [Tooltip("최대 화살 수와 시작 화살 수를 읽어올 BowCombatData 에셋")]
         [SerializeField] private BowCombatData combatData;
 
+        private int runtimeMaxArrows;
+
         public int CurrentArrows { get; private set; }
-        public int MaxArrows => combatData != null ? combatData.MaxArrows : 5;
+        public int MaxArrows => runtimeMaxArrows > 0 ? runtimeMaxArrows : (combatData != null ? combatData.MaxArrows : 5);
         public bool HasArrows => CurrentArrows > 0;
 
         public event Action<int, int> OnArrowCountChanged;
 
         private void Awake()
         {
-            CurrentArrows = combatData != null ? combatData.StartingArrows : 5;
+            runtimeMaxArrows = combatData != null ? combatData.MaxArrows : 5;
+            CurrentArrows = combatData != null ? combatData.StartingArrows : runtimeMaxArrows;
         }
 
         private void Start()
@@ -62,6 +65,22 @@ namespace MySecondTry.Combat
             }
 
             CurrentArrows = MaxArrows;
+            NotifyChanged();
+        }
+
+        public void IncreaseMaxArrows(int amount, bool alsoAddCurrent = true)
+        {
+            if (amount <= 0)
+            {
+                return;
+            }
+
+            runtimeMaxArrows = MaxArrows + amount;
+            if (alsoAddCurrent)
+            {
+                CurrentArrows = Mathf.Clamp(CurrentArrows + amount, 0, runtimeMaxArrows);
+            }
+
             NotifyChanged();
         }
 

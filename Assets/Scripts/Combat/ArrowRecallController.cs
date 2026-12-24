@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 namespace MySecondTry.Combat
@@ -27,8 +28,10 @@ namespace MySecondTry.Combat
         private Sprite runtimeGlowSprite;
         private Texture2D runtimeGlowTexture;
         private TrailRenderer trailRenderer;
+        private bool hasNotifiedDetached;
 
         public bool IsActive => state != RecallState.Idle;
+        public event Action OnArrowDetached;
 
         private void Awake()
         {
@@ -85,7 +88,7 @@ namespace MySecondTry.Combat
                 rb.bodyType = RigidbodyType2D.Dynamic;
                 rb.gravityScale = data != null ? data.DislodgedGravityScale : 2.2f;
                 rb.linearVelocity = popVelocity;
-                rb.angularVelocity = Random.Range(-360f, 360f);
+                rb.angularVelocity = UnityEngine.Random.Range(-360f, 360f);
             }
 
             if (arrowCollider != null)
@@ -121,7 +124,7 @@ namespace MySecondTry.Combat
                 rb.bodyType = RigidbodyType2D.Dynamic;
                 rb.gravityScale = data != null ? data.DislodgedGravityScale : 2.2f;
                 rb.linearVelocity = bounceVelocity;
-                rb.angularVelocity = Random.Range(-540f, 540f);
+                rb.angularVelocity = UnityEngine.Random.Range(-540f, 540f);
             }
         }
 
@@ -176,6 +179,7 @@ namespace MySecondTry.Combat
 
         private void StartRecalling()
         {
+            NotifyDetachedOnce();
             state = RecallState.Recalling;
             transform.SetParent(null, true);
 
@@ -223,6 +227,7 @@ namespace MySecondTry.Combat
 
         private void CompleteRecall()
         {
+            NotifyDetachedOnce();
             targetInventory?.AddArrows(1);
             state = RecallState.Idle;
 
@@ -235,6 +240,17 @@ namespace MySecondTry.Combat
             }
 
             Destroy(gameObject);
+        }
+
+        private void NotifyDetachedOnce()
+        {
+            if (hasNotifiedDetached)
+            {
+                return;
+            }
+
+            hasNotifiedDetached = true;
+            OnArrowDetached?.Invoke();
         }
 
         private void AttachGlowVisual()

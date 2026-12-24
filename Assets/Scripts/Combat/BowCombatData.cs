@@ -177,6 +177,15 @@ namespace MySecondTry.Combat
         [Min(0f)]
         [SerializeField] private float dislodgedGravityScale = 2.2f;
 
+        [Header("화살 더블점프 (해금 능력 - 공중에서 S + 좌클릭)")]
+        [Tooltip("공중에서 아래로 화살을 쏘아 반동으로 더블점프할 때 위로 솟구치는 힘")]
+        [Min(1f)]
+        [SerializeField] private float arrowDoubleJumpVelocity = 13.5f;
+
+        [Tooltip("착지하기 전까지 공중에서 화살 더블점프를 사용할 수 있는 최대 횟수 (기본 1회)")]
+        [Min(1)]
+        [SerializeField] private int maxAirArrowJumps = 1;
+
         public int MaxArrows => maxArrows;
         public int StartingArrows => Mathf.Clamp(startingArrows, 0, maxArrows);
 
@@ -228,5 +237,8 @@ namespace MySecondTry.Combat
         public float DislodgedPopForceMin => dislodgedPopForceMin;
         public float DislodgedPopForceMax => dislodgedPopForceMax;
         public float DislodgedGravityScale => dislodgedGravityScale;
+
+        public float ArrowDoubleJumpVelocity => arrowDoubleJumpVelocity;
+        public int MaxAirArrowJumps => maxAirArrowJumps;
     }
 }

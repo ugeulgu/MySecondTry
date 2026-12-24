@@ -23,6 +23,14 @@ namespace MySecondTry.UI
         [Tooltip("화살이 0발일 때 글자 색상")]
         [SerializeField] private Color emptyColor = new Color(1f, 0.35f, 0.35f, 1f);
 
+        private void Awake()
+        {
+            if (arrowInventory == null)
+            {
+                arrowInventory = FindFirstObjectByType<ArrowInventory>();
+            }
+        }
+
         private void OnEnable()
         {
             if (arrowInventory != null)

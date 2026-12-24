@@ -20,6 +20,8 @@ namespace MySecondTry.Player
         [SerializeField] private PlayerGroundCheck groundCheck;
         [SerializeField] private PlayerFacing facing;
         [SerializeField] private PlayerWallCling2D wallCling;
+        [Tooltip("스텝 대시 해금 여부를 확인할 PlayerAbilityUnlocks (없으면 기본 해금 상태로 동작)")]
+        [SerializeField] private PlayerAbilityUnlocks abilityUnlocks;
 
         [Header("구르기 무적 · 적 통과 · 낮은 천장 설정")]
         [Tooltip("구르기 무적 프레임을 연동할 플레이어의 HealthComponent (비워두면 자동 검색)")]
@@ -85,6 +87,7 @@ namespace MySecondTry.Player
             if (groundCheck == null) groundCheck = GetComponent<PlayerGroundCheck>();
             if (facing == null) facing = GetComponent<PlayerFacing>();
             if (wallCling == null) wallCling = GetComponent<PlayerWallCling2D>();
+            if (abilityUnlocks == null) abilityUnlocks = GetComponent<PlayerAbilityUnlocks>();
             if (healthComponent == null) healthComponent = GetComponent<HealthComponent>();
             if (playerSpriteRenderer == null) playerSpriteRenderer = GetComponent<SpriteRenderer>();
 
@@ -207,6 +210,11 @@ namespace MySecondTry.Player
         private void TryStartStepDash(int direction)
         {
             if (movementData == null || IsPerformingAction || stepDashCooldownTimer > 0f || direction == 0)
+            {
+                return;
+            }
+
+            if (abilityUnlocks != null && !abilityUnlocks.IsStepDashUnlocked)
             {
                 return;
             }

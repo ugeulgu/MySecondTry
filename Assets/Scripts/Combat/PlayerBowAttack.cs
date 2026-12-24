@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using MySecondTry.Player;
+using MySecondTry.Puzzle;
 
 namespace MySecondTry.Combat
 {
@@ -46,6 +47,11 @@ namespace MySecondTry.Combat
         [SerializeField] private Material optionalLaserMaterial;
 
         private Collider2D playerCollider;
+        private Rigidbody2D playerRb;
+        private PlayerGroundCheck groundCheck;
+        private PlayerAbilityUnlocks abilityUnlocks;
+        private PuzzleZone2D activePuzzleZone;
+        private int remainingAirArrowJumps;
         private bool isCharging;
         private bool isFullCharged;
         private float chargeTimer;
@@ -65,6 +71,9 @@ namespace MySecondTry.Combat
         private void Awake()
         {
             playerCollider = GetComponent<Collider2D>();
+            playerRb = GetComponent<Rigidbody2D>();
+            groundCheck = GetComponent<PlayerGroundCheck>();
+            abilityUnlocks = GetComponent<PlayerAbilityUnlocks>();
 
             if (inputReader == null) inputReader = GetComponent<PlayerInputReader>();
             if (motor == null) motor = GetComponent<PlayerMotor2D>();
@@ -133,9 +142,27 @@ namespace MySecondTry.Combat
             RefreshNockedArrowVisual();
         }
 
+        public void SetActivePuzzleZone(PuzzleZone2D zone)
+        {
+            activePuzzleZone = zone;
+        }
+
+        public void ClearActivePuzzleZone(PuzzleZone2D zone)
+        {
+            if (activePuzzleZone == zone)
+            {
+                activePuzzleZone = null;
+            }
+        }
+
         private void Update()
         {
             UpdateAimDirection();
+
+            if (combatData != null && groundCheck != null && groundCheck.IsGrounded)
+            {
+                remainingAirArrowJumps = combatData.MaxAirArrowJumps;
+            }
 
             if (nockTimer > 0f)
             {
@@ -240,11 +267,69 @@ namespace MySecondTry.Combat
                 return;
             }
 
+            if (TryPerformArrowDoubleJump())
+            {
+                return;
+            }
+
             isCharging = true;
             isFullCharged = false;
             chargeTimer = 0f;
 
             motor?.SetMoveSpeedMultiplier(combatData.ChargeMoveSpeedMultiplier);
+        }
+
+        private bool TryPerformArrowDoubleJump()
+        {
+            if (combatData == null)
+            {
+                return false;
+            }
+
+            if (abilityUnlocks != null && !abilityUnlocks.IsArrowDoubleJumpUnlocked)
+            {
+                return false;
+            }
+
+            bool isAirborne = groundCheck != null && !groundCheck.IsGrounded;
+            bool isHoldingDown = inputReader != null && inputReader.VerticalInput < -0.5f;
+            if (!isAirborne || !isHoldingDown || remainingAirArrowJumps <= 0)
+            {
+                return false;
+            }
+
+            if (arrowInventory != null && !arrowInventory.TryConsumeArrow())
+            {
+                return false;
+            }
+
+            remainingAirArrowJumps--;
+
+            if (arrowProjectilePrefab != null)
+            {
+                Vector2 spawnPos = (Vector2)transform.position + Vector2.down * 0.4f;
+                ArrowProjectile2D arrow = Instantiate(arrowProjectilePrefab, spawnPos, Quaternion.identity);
+                arrow.Launch(
+                    Vector2.down,
+                    combatData.NormalArrowSpeed,
+                    combatData.NormalArrowGravityScale,
+                    combatData.NormalArrowDamage,
+                    combatData.ArrowLifetime,
+                    playerCollider,
+                    arrowInventory,
+                    transform,
+                    combatData,
+                    activePuzzleZone,
+                    isFullCharge: false
+                );
+            }
+
+            float currentVx = playerRb != null ? playerRb.linearVelocity.x : 0f;
+            motor?.ApplyExternalImpulse(new Vector2(currentVx, combatData.ArrowDoubleJumpVelocity), 0.04f);
+
+            OnArrowFired?.Invoke(false);
+            StartNockingRoutine();
+            return true;
         }
 
         private void HandleBowReleased()
@@ -295,7 +380,9 @@ namespace MySecondTry.Combat
                 playerCollider,
                 arrowInventory,
                 transform,
-                combatData
+                combatData,
+                activePuzzleZone,
+                isFullCharge: false
             );
         }
 
@@ -329,6 +416,12 @@ namespace MySecondTry.Combat
                 break;
             }
 
+            if (activePuzzleZone != null && !activePuzzleZone.IsCleared && !activePuzzleZone.IsPointInsideBounds(endPoint))
+            {
+                endPoint = activePuzzleZone.ClampPointToBounds(endPoint);
+                didHit = false;
+            }
+
             HitscanBeamEffect.Spawn(
                 origin,
                 endPoint,
@@ -348,7 +441,9 @@ namespace MySecondTry.Combat
                     combatData.HitscanDamage,
                     arrowInventory,
                     transform,
-                    combatData
+                    combatData,
+                    activePuzzleZone,
+                    isFullCharge: true
                 );
             }
         }
