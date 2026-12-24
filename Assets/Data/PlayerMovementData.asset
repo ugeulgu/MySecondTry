@@ -13,27 +13,27 @@ MonoBehaviour:
   m_Name: PlayerMovementData
   m_EditorClassIdentifier: Assembly-CSharp::MySecondTry.Player.PlayerMovementData
   maxMoveSpeed: 8
-  groundAcceleration: 55
-  groundDeceleration: 40
+  groundAcceleration: 100
+  groundDeceleration: 70
   groundTurnAcceleration: 90
   airAcceleration: 32
   airDeceleration: 16
   airTurnAcceleration: 48
   jumpVelocity: 14
   jumpCutMultiplier: 0.5
-  coyoteTime: 0.12
-  jumpBufferTime: 0.12
+  coyoteTime: 0.1
+  jumpBufferTime: 0.2
   baseGravityScale: 3.2
   fallGravityMultiplier: 1.6
   maxFallSpeed: 22
-  rollSpeed: 12.5
+  rollSpeed: 25
   rollDuration: 0.3
   rollCooldown: 0.55
   rollEndVelocityMultiplier: 0.5
   rollGravityScale: 1.5
   allowAirRoll: 0
-  stepDashSpeed: 18
-  stepDashDuration: 0.14
+  stepDashSpeed: 20
+  stepDashDuration: 0.1
   stepDashCooldown: 0.35
   stepDashEndVelocityMultiplier: 0.4
   stepDashGravityScale: 0

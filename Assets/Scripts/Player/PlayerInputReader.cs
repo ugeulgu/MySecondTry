@@ -14,10 +14,20 @@ namespace MySecondTry.Player
         [SerializeField] private PlayerMovementData movementData;
 
         [Header("Action Names (Rebind-Safe)")]
+        [Tooltip("InputSystem_Actions 안의 액션 맵 이름 (기본: Player)")]
         [SerializeField] private string actionMapName = "Player";
+        [Tooltip("좌우 이동 액션 이름")]
         [SerializeField] private string moveActionName = "Move";
+        [Tooltip("점프 액션 이름")]
         [SerializeField] private string jumpActionName = "Jump";
+        [Tooltip("구르기 액션 이름")]
         [SerializeField] private string rollActionName = "Roll";
+        [Tooltip("마우스 조준 좌표 액션 이름")]
+        [SerializeField] private string aimPositionActionName = "AimPosition";
+        [Tooltip("활 발사/차지 액션 이름 (기본: 좌클릭)")]
+        [SerializeField] private string bowAttackActionName = "BowAttack";
+        [Tooltip("근접 공격 액션 이름 (기본: 우클릭)")]
+        [SerializeField] private string meleeAttackActionName = "MeleeAttack";
 
         [Header("Double-Tap Detection")]
         [Tooltip("좌/우 방향 입력으로 인정할 최소 축 크기")]
@@ -32,6 +42,9 @@ namespace MySecondTry.Player
         private InputAction moveAction;
         private InputAction jumpAction;
         private InputAction rollAction;
+        private InputAction aimPositionAction;
+        private InputAction bowAttackAction;
+        private InputAction meleeAttackAction;
 
         private int previousHorizontalSign;
         private int lastTapDirection;
@@ -39,11 +52,16 @@ namespace MySecondTry.Player
 
         public Vector2 MoveInput { get; private set; }
         public float HorizontalInput => MoveInput.x;
+        public Vector2 AimScreenPosition { get; private set; }
+        public bool IsBowHeld { get; private set; }
 
         public event Action OnJumpPressed;
         public event Action OnJumpReleased;
         public event Action OnRollPressed;
         public event Action<int> OnStepDashRequested;
+        public event Action OnBowPressed;
+        public event Action OnBowReleased;
+        public event Action OnMeleePressed;
 
         private void Awake()
         {
@@ -63,6 +81,9 @@ namespace MySecondTry.Player
             moveAction = playerMap.FindAction(moveActionName, throwIfNotFound: false);
             jumpAction = playerMap.FindAction(jumpActionName, throwIfNotFound: false);
             rollAction = playerMap.FindAction(rollActionName, throwIfNotFound: false);
+            aimPositionAction = playerMap.FindAction(aimPositionActionName, throwIfNotFound: false);
+            bowAttackAction = playerMap.FindAction(bowAttackActionName, throwIfNotFound: false);
+            meleeAttackAction = playerMap.FindAction(meleeAttackActionName, throwIfNotFound: false);
         }
 
         private void OnEnable()
@@ -83,6 +104,17 @@ namespace MySecondTry.Player
                 rollAction.performed += HandleRollPerformed;
             }
 
+            if (bowAttackAction != null)
+            {
+                bowAttackAction.started += HandleBowStarted;
+                bowAttackAction.canceled += HandleBowCanceled;
+            }
+
+            if (meleeAttackAction != null)
+            {
+                meleeAttackAction.performed += HandleMeleePerformed;
+            }
+
             playerMap.Enable();
         }
 
@@ -99,13 +131,30 @@ namespace MySecondTry.Player
                 rollAction.performed -= HandleRollPerformed;
             }
 
+            if (bowAttackAction != null)
+            {
+                bowAttackAction.started -= HandleBowStarted;
+                bowAttackAction.canceled -= HandleBowCanceled;
+            }
+
+            if (meleeAttackAction != null)
+            {
+                meleeAttackAction.performed -= HandleMeleePerformed;
+            }
+
             playerMap?.Disable();
             MoveInput = Vector2.zero;
+            IsBowHeld = false;
             previousHorizontalSign = 0;
         }
 
         private void Update()
         {
+            if (aimPositionAction != null)
+            {
+                AimScreenPosition = aimPositionAction.ReadValue<Vector2>();
+            }
+
             if (moveAction == null)
             {
                 return;
@@ -159,6 +208,23 @@ namespace MySecondTry.Player
         private void HandleRollPerformed(InputAction.CallbackContext context)
         {
             OnRollPressed?.Invoke();
+        }
+
+        private void HandleBowStarted(InputAction.CallbackContext context)
+        {
+            IsBowHeld = true;
+            OnBowPressed?.Invoke();
+        }
+
+        private void HandleBowCanceled(InputAction.CallbackContext context)
+        {
+            IsBowHeld = false;
+            OnBowReleased?.Invoke();
+        }
+
+        private void HandleMeleePerformed(InputAction.CallbackContext context)
+        {
+            OnMeleePressed?.Invoke();
         }
     }
 }

@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 namespace MySecondTry.Player
@@ -19,8 +20,12 @@ namespace MySecondTry.Player
 
         private Rigidbody2D rb;
         private float coyoteTimer;
-        private float jumpBufferTimer;
+        private bool isJumpHeld;
+        private bool hasUnconsumedJumpPress;
         private float moveSpeedMultiplier = 1f;
+        private float fallGravityMultiplierOverride = 1f;
+
+        public event Action OnJumped;
 
         private void Awake()
         {
@@ -53,6 +58,9 @@ namespace MySecondTry.Player
                 inputReader.OnJumpPressed -= HandleJumpPressed;
                 inputReader.OnJumpReleased -= HandleJumpReleased;
             }
+
+            isJumpHeld = false;
+            hasUnconsumedJumpPress = false;
         }
 
         public void SetMoveSpeedMultiplier(float multiplier)
@@ -63,6 +71,16 @@ namespace MySecondTry.Player
         public void ResetMoveSpeedMultiplier()
         {
             moveSpeedMultiplier = 1f;
+        }
+
+        public void SetFallGravityMultiplierOverride(float multiplier)
+        {
+            fallGravityMultiplierOverride = Mathf.Max(0f, multiplier);
+        }
+
+        public void ResetFallGravityMultiplierOverride()
+        {
+            fallGravityMultiplierOverride = 1f;
         }
 
         private void Update()
@@ -80,11 +98,6 @@ namespace MySecondTry.Player
             else if (coyoteTimer > 0f)
             {
                 coyoteTimer -= Time.deltaTime;
-            }
-
-            if (jumpBufferTimer > 0f)
-            {
-                jumpBufferTimer -= Time.deltaTime;
             }
         }
 
@@ -106,11 +119,12 @@ namespace MySecondTry.Player
 
             velocity.x = ComputeHorizontalVelocity(velocity.x, inputX, isGrounded);
 
-            if (jumpBufferTimer > 0f && coyoteTimer > 0f)
+            if (hasUnconsumedJumpPress && isJumpHeld && coyoteTimer > 0f)
             {
                 velocity.y = movementData.JumpVelocity;
-                jumpBufferTimer = 0f;
+                hasUnconsumedJumpPress = false;
                 coyoteTimer = 0f;
+                OnJumped?.Invoke();
             }
 
             ApplyGravitySettings(velocity.y);
@@ -157,22 +171,21 @@ namespace MySecondTry.Player
         private void ApplyGravitySettings(float verticalVelocity)
         {
             rb.gravityScale = verticalVelocity < 0f
-                ? movementData.BaseGravityScale * movementData.FallGravityMultiplier
+                ? movementData.BaseGravityScale * movementData.FallGravityMultiplier * fallGravityMultiplierOverride
                 : movementData.BaseGravityScale;
         }
 
         private void HandleJumpPressed()
         {
-            if (movementData == null)
-            {
-                return;
-            }
-
-            jumpBufferTimer = movementData.JumpBufferTime;
+            isJumpHeld = true;
+            hasUnconsumedJumpPress = true;
         }
 
         private void HandleJumpReleased()
         {
+            isJumpHeld = false;
+            hasUnconsumedJumpPress = false;
+
             if (movementData == null)
             {
                 return;

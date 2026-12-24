@@ -1,0 +1,407 @@
+using System;
+using UnityEngine;
+using MySecondTry.Player;
+
+namespace MySecondTry.Combat
+{
+    public class PlayerBowAttack : MonoBehaviour
+    {
+        [Header("필수 데이터 & 프리팹")]
+        [Tooltip("활 전투의 모든 수치 파라미터가 들어있는 BowCombatData 에셋")]
+        [SerializeField] private BowCombatData combatData;
+
+        [Tooltip("일반 포물선 사격 시 발사할 화살 프리팹 (ArrowProjectile2D 컴포넌트 필수)")]
+        [SerializeField] private ArrowProjectile2D arrowProjectilePrefab;
+
+        [Tooltip("화살과 레이저가 발사되는 시작 위치 (보통 활 앞쪽 빈 오브젝트)")]
+        [SerializeField] private Transform firePoint;
+
+        [Header("연결 컴포넌트 (비워두면 같은 오브젝트에서 자동 검색)")]
+        [Tooltip("마우스 조준과 좌클릭 입력을 받는 PlayerInputReader")]
+        [SerializeField] private PlayerInputReader inputReader;
+
+        [Tooltip("차지/시위 걸기 중 이동속도 감소 및 점프 캔슬을 연동할 PlayerMotor2D")]
+        [SerializeField] private PlayerMotor2D motor;
+
+        [Tooltip("구르기/스텝 대시 시 차지 캔슬 여부를 연동할 PlayerDash2D")]
+        [SerializeField] private PlayerDash2D dashController;
+
+        [Tooltip("조준 방향으로 캐릭터를 바라보게 할 PlayerFacing")]
+        [SerializeField] private PlayerFacing facing;
+
+        [Tooltip("남은 화살 개수를 관리하는 ArrowInventory")]
+        [SerializeField] private ArrowInventory arrowInventory;
+
+        [Tooltip("예상 궤도 점선을 그리는 BowTrajectoryPreview")]
+        [SerializeField] private BowTrajectoryPreview trajectoryPreview;
+
+        [Tooltip("활 회전, 흰색 플래시, 떨림, 시위 화살 표시를 담당하는 BowVisualFeedback")]
+        [SerializeField] private BowVisualFeedback bowVisualFeedback;
+
+        [Header("카메라 및 레이저 연출 (선택 사항)")]
+        [Tooltip("마우스 좌표를 월드 좌표로 변환할 카메라 (비워두면 Main Camera 자동 사용)")]
+        [SerializeField] private Camera mainCamera;
+
+        [Tooltip("풀차지 붉은 레이저에 쓸 머티리얼 (비워두면 기본 스프라이트 셰이더 자동 사용)")]
+        [SerializeField] private Material optionalLaserMaterial;
+
+        private Collider2D playerCollider;
+        private bool isCharging;
+        private bool isFullCharged;
+        private float chargeTimer;
+        private float nockTimer;
+        private Vector2 currentAimDirection = Vector2.right;
+
+        public bool IsCharging => isCharging;
+        public bool IsFullCharged => isFullCharged;
+        public bool IsNocking => nockTimer > 0f;
+        public float ChargeProgress => combatData != null && combatData.FullChargeTime > 0f
+            ? Mathf.Clamp01(chargeTimer / combatData.FullChargeTime)
+            : 0f;
+
+        public event Action<RaycastHit2D, float> OnHitscanHit;
+
+        private void Awake()
+        {
+            playerCollider = GetComponent<Collider2D>();
+
+            if (inputReader == null) inputReader = GetComponent<PlayerInputReader>();
+            if (motor == null) motor = GetComponent<PlayerMotor2D>();
+            if (dashController == null) dashController = GetComponent<PlayerDash2D>();
+            if (facing == null) facing = GetComponent<PlayerFacing>();
+            if (arrowInventory == null) arrowInventory = GetComponent<ArrowInventory>();
+            if (trajectoryPreview == null) trajectoryPreview = GetComponent<BowTrajectoryPreview>();
+            if (bowVisualFeedback == null) bowVisualFeedback = GetComponent<BowVisualFeedback>();
+            if (mainCamera == null) mainCamera = Camera.main;
+        }
+
+        private void OnEnable()
+        {
+            if (inputReader != null)
+            {
+                inputReader.OnBowPressed += HandleBowPressed;
+                inputReader.OnBowReleased += HandleBowReleased;
+            }
+
+            if (motor != null)
+            {
+                motor.OnJumped += HandlePlayerJumped;
+            }
+
+            if (dashController != null)
+            {
+                dashController.OnRollStarted += HandleRollStarted;
+                dashController.OnStepDashStarted += HandleStepDashStarted;
+            }
+
+            if (arrowInventory != null)
+            {
+                arrowInventory.OnArrowCountChanged += HandleArrowCountChanged;
+            }
+        }
+
+        private void OnDisable()
+        {
+            if (inputReader != null)
+            {
+                inputReader.OnBowPressed -= HandleBowPressed;
+                inputReader.OnBowReleased -= HandleBowReleased;
+            }
+
+            if (motor != null)
+            {
+                motor.OnJumped -= HandlePlayerJumped;
+            }
+
+            if (dashController != null)
+            {
+                dashController.OnRollStarted -= HandleRollStarted;
+                dashController.OnStepDashStarted -= HandleStepDashStarted;
+            }
+
+            if (arrowInventory != null)
+            {
+                arrowInventory.OnArrowCountChanged -= HandleArrowCountChanged;
+            }
+
+            CancelCharge();
+        }
+
+        private void Start()
+        {
+            RefreshNockedArrowVisual();
+        }
+
+        private void Update()
+        {
+            UpdateAimDirection();
+
+            if (nockTimer > 0f)
+            {
+                nockTimer -= Time.deltaTime;
+                if (nockTimer <= 0f)
+                {
+                    nockTimer = 0f;
+                    if (!isCharging)
+                    {
+                        motor?.ResetMoveSpeedMultiplier();
+                    }
+
+                    RefreshNockedArrowVisual();
+                }
+            }
+
+            if (isCharging && combatData != null)
+            {
+                UpdateChargingState();
+            }
+        }
+
+        private void UpdateAimDirection()
+        {
+            if (inputReader == null)
+            {
+                return;
+            }
+
+            if (mainCamera == null)
+            {
+                mainCamera = Camera.main;
+                if (mainCamera == null)
+                {
+                    return;
+                }
+            }
+
+            Vector2 origin = GetFireOrigin();
+            Vector3 screenPos = new Vector3(
+                inputReader.AimScreenPosition.x,
+                inputReader.AimScreenPosition.y,
+                Mathf.Abs(mainCamera.transform.position.z - origin.y * 0f)
+            );
+            screenPos.z = -mainCamera.transform.position.z;
+
+            Vector3 worldMouse = mainCamera.ScreenToWorldPoint(screenPos);
+            Vector2 delta = (Vector2)worldMouse - origin;
+
+            if (delta.sqrMagnitude > 0.001f)
+            {
+                currentAimDirection = delta.normalized;
+            }
+
+            if (isCharging && facing != null && Mathf.Abs(currentAimDirection.x) > 0.05f)
+            {
+                facing.SetFacing(currentAimDirection.x > 0f ? 1 : -1);
+            }
+
+            bowVisualFeedback?.SetAimDirection(currentAimDirection);
+        }
+
+        private void UpdateChargingState()
+        {
+            chargeTimer += Time.deltaTime;
+
+            if (!isFullCharged && chargeTimer >= combatData.FullChargeTime)
+            {
+                isFullCharged = true;
+                bowVisualFeedback?.TriggerFullChargeReached();
+            }
+
+            Vector2 origin = GetFireOrigin();
+            if (isFullCharged)
+            {
+                trajectoryPreview?.ShowStraightHitscan(origin, currentAimDirection, transform);
+            }
+            else
+            {
+                trajectoryPreview?.ShowParabolic(origin, currentAimDirection, transform);
+            }
+        }
+
+        private void HandleBowPressed()
+        {
+            if (combatData == null || IsNocking)
+            {
+                return;
+            }
+
+            if (arrowInventory != null && !arrowInventory.HasArrows)
+            {
+                return;
+            }
+
+            if (dashController != null && dashController.IsRolling)
+            {
+                return;
+            }
+
+            isCharging = true;
+            isFullCharged = false;
+            chargeTimer = 0f;
+
+            motor?.SetMoveSpeedMultiplier(combatData.ChargeMoveSpeedMultiplier);
+        }
+
+        private void HandleBowReleased()
+        {
+            if (!isCharging || combatData == null)
+            {
+                return;
+            }
+
+            bool wasFullCharged = isFullCharged;
+            StopChargeStateOnly();
+
+            if (arrowInventory != null && !arrowInventory.TryConsumeArrow())
+            {
+                motor?.ResetMoveSpeedMultiplier();
+                return;
+            }
+
+            if (wasFullCharged)
+            {
+                FireHitscan();
+            }
+            else
+            {
+                FireNormalArrow();
+            }
+
+            StartNockingRoutine();
+        }
+
+        private void FireNormalArrow()
+        {
+            if (arrowProjectilePrefab == null)
+            {
+                Debug.LogWarning("[PlayerBowAttack] Arrow Projectile Prefab이 연결되지 않아 일반 화살을 생성할 수 없습니다.", this);
+                return;
+            }
+
+            Vector2 origin = GetFireOrigin();
+            ArrowProjectile2D arrow = Instantiate(arrowProjectilePrefab, origin, Quaternion.identity);
+            arrow.Launch(
+                currentAimDirection,
+                combatData.NormalArrowSpeed,
+                combatData.NormalArrowGravityScale,
+                combatData.NormalArrowDamage,
+                combatData.ArrowLifetime,
+                playerCollider
+            );
+        }
+
+        private void FireHitscan()
+        {
+            Vector2 origin = GetFireOrigin();
+            Vector2 direction = currentAimDirection.normalized;
+            float maxDistance = combatData.HitscanMaxDistance;
+            Vector2 endPoint = origin + direction * maxDistance;
+
+            RaycastHit2D[] hits = Physics2D.RaycastAll(origin, direction, maxDistance, combatData.HitscanHitLayers);
+            for (int i = 0; i < hits.Length; i++)
+            {
+                Collider2D col = hits[i].collider;
+                if (col == null || col.isTrigger)
+                {
+                    continue;
+                }
+
+                if (col.transform.IsChildOf(transform))
+                {
+                    continue;
+                }
+
+                endPoint = hits[i].point;
+                OnHitscanHit?.Invoke(hits[i], combatData.HitscanDamage);
+                break;
+            }
+
+            HitscanBeamEffect.Spawn(
+                origin,
+                endPoint,
+                combatData.LaserColor,
+                combatData.LaserWidth,
+                combatData.LaserFadeDuration,
+                optionalLaserMaterial
+            );
+        }
+
+        private void StartNockingRoutine()
+        {
+            if (combatData.NockDuration <= 0f)
+            {
+                motor?.ResetMoveSpeedMultiplier();
+                RefreshNockedArrowVisual();
+                return;
+            }
+
+            nockTimer = combatData.NockDuration;
+            motor?.SetMoveSpeedMultiplier(combatData.NockMoveSpeedMultiplier);
+            RefreshNockedArrowVisual();
+        }
+
+        public void CancelCharge()
+        {
+            if (!isCharging)
+            {
+                return;
+            }
+
+            StopChargeStateOnly();
+
+            if (!IsNocking)
+            {
+                motor?.ResetMoveSpeedMultiplier();
+            }
+        }
+
+        private void StopChargeStateOnly()
+        {
+            isCharging = false;
+            isFullCharged = false;
+            chargeTimer = 0f;
+            trajectoryPreview?.Hide();
+            bowVisualFeedback?.StopChargeFeedback();
+        }
+
+        private void HandlePlayerJumped()
+        {
+            if (combatData != null && combatData.CancelChargeOnJump)
+            {
+                CancelCharge();
+            }
+        }
+
+        private void HandleRollStarted(int direction)
+        {
+            if (combatData != null && combatData.CancelChargeOnRoll)
+            {
+                CancelCharge();
+            }
+        }
+
+        private void HandleStepDashStarted(int direction)
+        {
+            if (combatData != null && combatData.CancelChargeOnStepDash)
+            {
+                CancelCharge();
+            }
+        }
+
+        private void HandleArrowCountChanged(int current, int max)
+        {
+            RefreshNockedArrowVisual();
+        }
+
+        private void RefreshNockedArrowVisual()
+        {
+            bool hasArrow = arrowInventory == null || arrowInventory.HasArrows;
+            bowVisualFeedback?.SetNockedArrowVisible(hasArrow && !IsNocking);
+        }
+
+        private Vector2 GetFireOrigin()
+        {
+            return firePoint != null ? (Vector2)firePoint.position : (Vector2)transform.position;
+        }
+    }
+}
