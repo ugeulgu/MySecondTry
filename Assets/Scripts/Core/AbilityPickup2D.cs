@@ -8,13 +8,16 @@ namespace MySecondTry.Core
     {
         StepDash,
         ArrowDoubleJump,
+        AutoRecall,
+        ChargeShot,
+        ShoulderBash,
         MaxArrowUpgrade
     }
 
     [RequireComponent(typeof(Collider2D))]
     public class AbilityPickup2D : MonoBehaviour
     {
-        [Header("획득 보상 설정")]
+        [Header("Pickup Reward Settings")]
         [Tooltip("플레이어가 이 아이템에 닿았을 때 해금하거나 강화할 항목 선택")]
         [SerializeField] private PickupRewardType rewardType = PickupRewardType.StepDash;
 
@@ -52,15 +55,23 @@ namespace MySecondTry.Core
             switch (rewardType)
             {
                 case PickupRewardType.StepDash:
-                    PlayerAbilityUnlocks stepUnlocks = player.GetComponent<PlayerAbilityUnlocks>();
-                    if (stepUnlocks == null) return;
-                    stepUnlocks.UnlockAbility(PlayerAbilityType.StepDash);
+                    if (!TryUnlock(player, PlayerAbilityType.StepDash)) return;
                     break;
 
                 case PickupRewardType.ArrowDoubleJump:
-                    PlayerAbilityUnlocks jumpUnlocks = player.GetComponent<PlayerAbilityUnlocks>();
-                    if (jumpUnlocks == null) return;
-                    jumpUnlocks.UnlockAbility(PlayerAbilityType.ArrowDoubleJump);
+                    if (!TryUnlock(player, PlayerAbilityType.ArrowDoubleJump)) return;
+                    break;
+
+                case PickupRewardType.AutoRecall:
+                    if (!TryUnlock(player, PlayerAbilityType.AutoRecall)) return;
+                    break;
+
+                case PickupRewardType.ChargeShot:
+                    if (!TryUnlock(player, PlayerAbilityType.ChargeShot)) return;
+                    break;
+
+                case PickupRewardType.ShoulderBash:
+                    if (!TryUnlock(player, PlayerAbilityType.ShoulderBash)) return;
                     break;
 
                 case PickupRewardType.MaxArrowUpgrade:
@@ -72,6 +83,18 @@ namespace MySecondTry.Core
 
             collected = true;
             Destroy(gameObject);
+        }
+
+        private bool TryUnlock(PlayerMotor2D player, PlayerAbilityType abilityType)
+        {
+            PlayerAbilityUnlocks unlocks = player.GetComponent<PlayerAbilityUnlocks>();
+            if (unlocks == null)
+            {
+                return false;
+            }
+
+            unlocks.UnlockAbility(abilityType);
+            return true;
         }
     }
 }

@@ -242,7 +242,8 @@ namespace MySecondTry.Combat
 
         private void UpdateChargingState()
         {
-            if (isChargeModeEnabled)
+            bool canChargeShot = abilityUnlocks == null || abilityUnlocks.IsChargeShotUnlocked;
+            if (isChargeModeEnabled && canChargeShot)
             {
                 chargeTimer += Time.deltaTime;
 
@@ -266,6 +267,11 @@ namespace MySecondTry.Combat
 
         private void HandleToggleChargeMode()
         {
+            if (abilityUnlocks != null && !abilityUnlocks.IsChargeShotUnlocked)
+            {
+                return;
+            }
+
             isChargeModeEnabled = !isChargeModeEnabled;
 
             if (!isChargeModeEnabled && isCharging)

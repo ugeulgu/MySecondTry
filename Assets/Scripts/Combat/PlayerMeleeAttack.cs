@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using MySecondTry.Core;
@@ -8,13 +9,11 @@ namespace MySecondTry.Combat
 {
     public class PlayerMeleeAttack : MonoBehaviour
     {
-        private const int ComboLoopCount = 2;
-
-        [Header("필수 데이터")]
-        [Tooltip("근접 2타 공격의 데미지, 쿨타임, 히트박스 크기/색상을 담은 MeleeCombatData 에셋")]
+        [Header("Required Data")]
+        [Tooltip("근접 패링 공격의 데미지, 쿨타임, 히트박스 크기/패링 옵션을 담은 MeleeCombatData 에셋")]
         [SerializeField] private MeleeCombatData meleeData;
 
-        [Header("연결 컴포넌트 (비워두면 같은 오브젝트에서 자동 검색)")]
+        [Header("References (Auto-Found if Empty)")]
         [Tooltip("우클릭 입력을 받는 PlayerInputReader")]
         [SerializeField] private PlayerInputReader inputReader;
 
@@ -33,33 +32,36 @@ namespace MySecondTry.Combat
         [Tooltip("우클릭 시 진행 중인 활 차지를 취소할 PlayerBowAttack")]
         [SerializeField] private PlayerBowAttack bowAttack;
 
+        [Tooltip("패링 성공 시 짧은 무적 시간을 부여할 HealthComponent")]
+        [SerializeField] private HealthComponent playerHealth;
+
         [Tooltip("마우스 좌표를 월드 좌표로 변환할 카메라 (비워두면 Main Camera 자동 사용)")]
         [SerializeField] private Camera mainCamera;
 
-        [Header("디버그 히트박스 정렬")]
+        [Header("Debug Hitbox Sorting")]
         [Tooltip("Game 뷰 임시 히트박스의 정렬 순서 (숫자가 클수록 앞에 보임)")]
         [SerializeField] private int debugHitboxSortingOrder = 25;
 
         private readonly HashSet<IDamageable> hitTargetsThisSwing = new HashSet<IDamageable>();
+        private readonly HashSet<IParryableProjectile> parriedProjectilesThisSwing = new HashSet<IParryableProjectile>();
 
-        private int comboIndex;
         private float attackCooldownTimer;
-        private float comboResetTimer;
+        private float swingAnimTimer;
         private float hitboxActiveTimer;
         private int currentSwingDirection = 1;
-        private float currentSwingDamage;
         private bool appliedGroundSlowdown;
+        private Coroutine hitstopCoroutine;
 
         private GameObject debugHitboxObject;
         private SpriteRenderer debugHitboxRenderer;
         private Sprite runtimeSquareSprite;
         private Texture2D runtimeSquareTexture;
 
-        public int CurrentComboIndex => comboIndex;
-        public bool IsAttacking => hitboxActiveTimer > 0f;
+        public bool IsAttacking => swingAnimTimer > 0f;
+        public bool IsHitboxActive => hitboxActiveTimer > 0f;
 
-        // 추후 Animator 연동 시 comboStep(0 = 1타, 1 = 2타)을 그대로 넘기면 됩니다.
         public event Action<int> OnMeleeSwingStarted;
+        public event Action OnParrySucceeded;
 
         private void Awake()
         {
@@ -69,6 +71,7 @@ namespace MySecondTry.Combat
             if (facing == null) facing = GetComponent<PlayerFacing>();
             if (dashController == null) dashController = GetComponent<PlayerDash2D>();
             if (bowAttack == null) bowAttack = GetComponent<PlayerBowAttack>();
+            if (playerHealth == null) playerHealth = GetComponent<HealthComponent>();
             if (mainCamera == null) mainCamera = Camera.main;
 
             CreateDebugHitboxVisual();
@@ -89,7 +92,14 @@ namespace MySecondTry.Combat
                 inputReader.OnMeleePressed -= TryStartMeleeAttack;
             }
 
-            EndActiveHitbox();
+            if (hitstopCoroutine != null)
+            {
+                StopCoroutine(hitstopCoroutine);
+                hitstopCoroutine = null;
+                Time.timeScale = 1f;
+            }
+
+            EndActiveSwing();
         }
 
         private void OnDestroy()
@@ -117,23 +127,23 @@ namespace MySecondTry.Combat
                 attackCooldownTimer -= Time.deltaTime;
             }
 
-            if (comboResetTimer > 0f)
-            {
-                comboResetTimer -= Time.deltaTime;
-                if (comboResetTimer <= 0f)
-                {
-                    comboIndex = 0;
-                }
-            }
-
             if (hitboxActiveTimer > 0f)
             {
                 hitboxActiveTimer -= Time.deltaTime;
                 UpdateDebugHitboxTransform();
 
-                if (hitboxActiveTimer <= 0f)
+                if (hitboxActiveTimer <= 0f && debugHitboxRenderer != null)
                 {
-                    EndActiveHitbox();
+                    debugHitboxRenderer.enabled = false;
+                }
+            }
+
+            if (swingAnimTimer > 0f)
+            {
+                swingAnimTimer -= Time.deltaTime;
+                if (swingAnimTimer <= 0f)
+                {
+                    EndActiveSwing();
                 }
             }
         }
@@ -146,8 +156,12 @@ namespace MySecondTry.Combat
             }
 
             Vector2 center = GetHitboxCenter(currentSwingDirection);
-            Collider2D[] hits = Physics2D.OverlapBoxAll(center, meleeData.HitboxSize, 0f, meleeData.EnemyLayers);
 
+            // 1. 투사체 패링 판정
+            CheckProjectileParry(center);
+
+            // 2. 적 근접 타격 판정
+            Collider2D[] hits = Physics2D.OverlapBoxAll(center, meleeData.HitboxSize, 0f, meleeData.EnemyLayers);
             for (int i = 0; i < hits.Length; i++)
             {
                 Collider2D col = hits[i];
@@ -163,8 +177,78 @@ namespace MySecondTry.Combat
                 }
 
                 hitTargetsThisSwing.Add(damageable);
-                damageable.TakeDamage(currentSwingDamage, new Vector2(currentSwingDirection, 0f));
+                Vector2 swingDir = new Vector2(currentSwingDirection, 0f);
+                damageable.TakeDamage(meleeData.AttackDamage, swingDir);
+
+                EmbeddedArrowTracker arrowTracker = col.GetComponentInParent<EmbeddedArrowTracker>();
+                if (arrowTracker != null && arrowTracker.StuckArrowCount > 0)
+                {
+                    arrowTracker.DislodgeOneArrow(swingDir);
+                }
             }
+        }
+
+        private void CheckProjectileParry(Vector2 hitboxCenter)
+        {
+            Collider2D[] projHits = Physics2D.OverlapBoxAll(hitboxCenter, meleeData.HitboxSize, 0f, meleeData.ProjectileLayers);
+            bool parriedAnyThisStep = false;
+            Vector2 reflectDir = ResolveMouseAimDirection();
+
+            for (int i = 0; i < projHits.Length; i++)
+            {
+                Collider2D col = projHits[i];
+                if (col == null || col.transform.IsChildOf(transform))
+                {
+                    continue;
+                }
+
+                IParryableProjectile parryable = col.GetComponentInParent<IParryableProjectile>();
+                if (parryable == null || !parryable.CanBeParried || parriedProjectilesThisSwing.Contains(parryable))
+                {
+                    continue;
+                }
+
+                parriedProjectilesThisSwing.Add(parryable);
+                parryable.OnParried(transform, reflectDir, meleeData.ParryReflectMode);
+                parriedAnyThisStep = true;
+            }
+
+            if (parriedAnyThisStep)
+            {
+                HandleParrySuccess();
+            }
+        }
+
+        private void HandleParrySuccess()
+        {
+            if (meleeData.ResetCooldownOnParry)
+            {
+                attackCooldownTimer = 0f;
+            }
+
+            if (playerHealth != null && meleeData.ParryInvulnerabilityDuration > 0f)
+            {
+                playerHealth.GrantTemporaryInvulnerability(meleeData.ParryInvulnerabilityDuration);
+            }
+
+            if (meleeData.ParryHitstopDuration > 0f)
+            {
+                if (hitstopCoroutine != null)
+                {
+                    StopCoroutine(hitstopCoroutine);
+                }
+                hitstopCoroutine = StartCoroutine(HitstopRoutine(meleeData.ParryHitstopDuration));
+            }
+
+            OnParrySucceeded?.Invoke();
+        }
+
+        private IEnumerator HitstopRoutine(float duration)
+        {
+            Time.timeScale = 0f;
+            yield return new WaitForSecondsRealtime(duration);
+            Time.timeScale = 1f;
+            hitstopCoroutine = null;
         }
 
         private void TryStartMeleeAttack()
@@ -174,23 +258,25 @@ namespace MySecondTry.Combat
                 return;
             }
 
-            if (dashController != null && dashController.IsPerformingAction)
+            if (dashController != null && dashController.IsRolling)
             {
                 return;
             }
 
             bowAttack?.CancelCharge();
 
-            int executedStep = comboIndex;
-            comboIndex = (comboIndex + 1) % ComboLoopCount;
-
             attackCooldownTimer = meleeData.AttackCooldown;
-            comboResetTimer = meleeData.ComboResetWindow;
+            swingAnimTimer = Mathf.Max(meleeData.SwingAnimationDuration, meleeData.HitboxActiveDuration);
             hitboxActiveTimer = meleeData.HitboxActiveDuration;
             currentSwingDirection = ResolveMouseHorizontalDirection();
-            facing?.SetFacing(currentSwingDirection);
-            currentSwingDamage = executedStep == 0 ? meleeData.Attack1Damage : meleeData.Attack2Damage;
+            if (facing != null)
+            {
+                facing.SetFacingLocked(false);
+                facing.SetFacing(currentSwingDirection);
+                facing.SetFacingLocked(true);
+            }
             hitTargetsThisSwing.Clear();
+            parriedProjectilesThisSwing.Clear();
 
             bool isGrounded = groundCheck != null && groundCheck.IsGrounded;
             if (isGrounded)
@@ -203,14 +289,17 @@ namespace MySecondTry.Combat
                 appliedGroundSlowdown = false;
             }
 
-            ShowDebugHitbox(executedStep);
-            OnMeleeSwingStarted?.Invoke(executedStep);
+            ShowDebugHitbox();
+            OnMeleeSwingStarted?.Invoke(0);
         }
 
-        private void EndActiveHitbox()
+        private void EndActiveSwing()
         {
+            swingAnimTimer = 0f;
             hitboxActiveTimer = 0f;
+            facing?.SetFacingLocked(false);
             hitTargetsThisSwing.Clear();
+            parriedProjectilesThisSwing.Clear();
 
             if (appliedGroundSlowdown)
             {
@@ -227,16 +316,14 @@ namespace MySecondTry.Combat
             }
         }
 
-        private void ShowDebugHitbox(int comboStep)
+        private void ShowDebugHitbox()
         {
             if (debugHitboxRenderer == null || meleeData == null || !meleeData.ShowDebugHitbox)
             {
                 return;
             }
 
-            debugHitboxRenderer.color = comboStep == 0
-                ? meleeData.Attack1DebugColor
-                : meleeData.Attack2DebugColor;
+            debugHitboxRenderer.color = meleeData.DebugHitboxColor;
             debugHitboxRenderer.enabled = true;
             UpdateDebugHitboxTransform();
         }
@@ -259,7 +346,7 @@ namespace MySecondTry.Combat
             return (Vector2)transform.position + new Vector2(offset.x * direction, offset.y);
         }
 
-        private int ResolveMouseHorizontalDirection()
+        private Vector2 ResolveMouseAimDirection()
         {
             if (inputReader != null)
             {
@@ -276,11 +363,21 @@ namespace MySecondTry.Combat
                         -mainCamera.transform.position.z
                     );
                     Vector3 worldMouse = mainCamera.ScreenToWorldPoint(screenPos);
-                    return worldMouse.x >= transform.position.x ? 1 : -1;
+                    Vector2 dir = (Vector2)(worldMouse - transform.position);
+                    if (dir.sqrMagnitude > 0.001f)
+                    {
+                        return dir.normalized;
+                    }
                 }
             }
 
-            return facing != null ? facing.FacingDirection : 1;
+            return new Vector2(currentSwingDirection, 0f);
+        }
+
+        private int ResolveMouseHorizontalDirection()
+        {
+            Vector2 aimDir = ResolveMouseAimDirection();
+            return aimDir.x >= 0f ? 1 : -1;
         }
 
         private void CreateDebugHitboxVisual()

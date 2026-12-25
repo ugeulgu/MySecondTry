@@ -44,7 +44,7 @@ MonoBehaviour:
   flashDuration: 0.12
   flashColor: {r: 1, g: 1, b: 1, a: 1}
   shakeAmplitude: 0.1
-  shakeFrequency: 45
+  shakeFrequency: 30
   groundRecallDelay: 4
   dislodgedRecallDelay: 0.5
   manualPickupRadius: 1
@@ -60,3 +60,12 @@ MonoBehaviour:
   dislodgedPopForceMin: 4
   dislodgedPopForceMax: 7.5
   dislodgedGravityScale: 2.2
+  arrowDoubleJumpVelocity: 13.5
+  maxAirArrowJumps: 1
+  arrowJumpVfxDuration: 0.24
+  arrowJumpRingRadiusX: 1.15
+  arrowJumpRingRadiusY: 0.26
+  arrowJumpRingColor: {r: 1, g: 0.96, b: 0.86, a: 0.92}
+  arrowJumpFlashColor: {r: 1, g: 0.84, b: 0.4, a: 1}
+  arrowJumpSparkCount: 6
+  arrowJumpVfxYOffset: -0.85

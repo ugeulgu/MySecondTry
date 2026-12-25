@@ -88,6 +88,70 @@ namespace MySecondTry.Combat
             externalInvulnerable = invulnerable;
         }
 
+        public void GrantTemporaryInvulnerability(float duration)
+        {
+            if (duration > postHitInvulnTimer)
+            {
+                postHitInvulnTimer = duration;
+            }
+        }
+
+        public void RestoreFullHealth()
+        {
+            currentHealth = maxHealth;
+            postHitInvulnTimer = 0f;
+            flashTimer = 0f;
+
+            if (spriteRenderer != null)
+            {
+                spriteRenderer.color = originalColor;
+            }
+
+            OnHealthChanged?.Invoke(currentHealth, maxHealth);
+        }
+
+        public void TakeUnblockableDamage(float amount, Vector2 hitDirection)
+        {
+            if (amount <= 0f || IsDead)
+            {
+                return;
+            }
+
+            TriggerHitFlash();
+            if (!isImmortalDummy && postHitInvulnerabilityDuration > 0f)
+            {
+                postHitInvulnTimer = postHitInvulnerabilityDuration;
+            }
+
+            OnDamaged?.Invoke(amount, hitDirection);
+
+            if (isImmortalDummy)
+            {
+                Debug.Log($"[{name}] 허수아비 관통 피격! 데미지: {amount:0.#}", this);
+                return;
+            }
+
+            currentHealth = Mathf.Max(0f, currentHealth - amount);
+            OnHealthChanged?.Invoke(currentHealth, maxHealth);
+
+            if (currentHealth <= 0f)
+            {
+                OnDied?.Invoke();
+            }
+        }
+
+        public void KillInstant()
+        {
+            if (IsDead || isImmortalDummy)
+            {
+                return;
+            }
+
+            currentHealth = 0f;
+            OnHealthChanged?.Invoke(currentHealth, maxHealth);
+            OnDied?.Invoke();
+        }
+
         public void TakeDamage(float amount, Vector2 hitDirection)
         {
             if (amount <= 0f || IsDead || IsInvulnerable)

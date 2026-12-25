@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using MySecondTry.Core;
+using MySecondTry.Player;
 using MySecondTry.Puzzle;
 
 namespace MySecondTry.Combat
@@ -115,7 +116,7 @@ namespace MySecondTry.Combat
 
                 if (puzzleZone == null || puzzleZone.IsCleared)
                 {
-                    float delay = combatData != null ? combatData.GroundRecallDelay : 4.0f;
+                    float delay = ResolveGroundRecallDelay();
                     recallController.BeginStuckInEnvironment(ownerInventory, ownerTransform, combatData, delay, true);
                 }
             }
@@ -131,7 +132,44 @@ namespace MySecondTry.Combat
 
         public void DislodgeFromEnemy(Vector2 popVelocity, float recallDelay)
         {
-            recallController.BeginDislodgedFromEnemy(ownerInventory, ownerTransform, combatData, popVelocity, recallDelay);
+            if (IsAutoRecallUnlocked())
+            {
+                recallController.BeginDislodgedFromEnemy(ownerInventory, ownerTransform, combatData, popVelocity, recallDelay);
+                return;
+            }
+
+            // 자동회수 미해금 상태: 적에게서 뽑힌 화살이 바닥에 떨어져 직접 주워야 함
+            if (arrowCollider != null && ownerTransform != null)
+            {
+                Collider2D ownerCol = ownerTransform.GetComponent<Collider2D>();
+                if (ownerCol != null)
+                {
+                    Physics2D.IgnoreCollision(arrowCollider, ownerCol, true);
+                }
+            }
+
+            recallController.BeginBouncedOffWall(ownerInventory, ownerTransform, combatData, popVelocity, float.PositiveInfinity, 0.22f);
+        }
+
+        private bool IsAutoRecallUnlocked()
+        {
+            if (ownerTransform == null)
+            {
+                return true;
+            }
+
+            PlayerAbilityUnlocks unlocks = ownerTransform.GetComponent<PlayerAbilityUnlocks>();
+            return unlocks == null || unlocks.IsAutoRecallUnlocked;
+        }
+
+        private float ResolveGroundRecallDelay()
+        {
+            if (!IsAutoRecallUnlocked())
+            {
+                return float.PositiveInfinity;
+            }
+
+            return combatData != null ? combatData.GroundRecallDelay : 4.0f;
         }
 
         private void FixedUpdate()
@@ -206,7 +244,7 @@ namespace MySecondTry.Combat
             WallSurface wallSurface = target.GetComponentInParent<WallSurface>();
             if (wallSurface != null && !wallSurface.AllowsArrowStick)
             {
-                float delay = combatData != null ? combatData.GroundRecallDelay : 4.0f;
+                float delay = ResolveGroundRecallDelay();
                 Vector2 bounceDir = new Vector2(-Mathf.Sign(hitDirection.x != 0f ? hitDirection.x : 1f) * 0.7f, 0.75f).normalized;
                 float bounceSpeed = combatData != null
                     ? UnityEngine.Random.Range(combatData.DislodgedPopForceMin, combatData.DislodgedPopForceMax)
@@ -241,7 +279,7 @@ namespace MySecondTry.Combat
             }
             else if (puzzleZone == null || puzzleZone.IsCleared)
             {
-                float delay = combatData != null ? combatData.GroundRecallDelay : 4.0f;
+                float delay = ResolveGroundRecallDelay();
                 recallController.BeginStuckInEnvironment(ownerInventory, ownerTransform, combatData, delay, true);
             }
 

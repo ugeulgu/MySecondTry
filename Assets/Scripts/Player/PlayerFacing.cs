@@ -13,6 +13,7 @@ namespace MySecondTry.Player
         [SerializeField] private float inputThreshold = 0.05f;
 
         public int FacingDirection { get; private set; } = 1;
+        public bool IsFacingLocked { get; private set; }
 
         private void Awake()
         {
@@ -22,8 +23,18 @@ namespace MySecondTry.Player
             }
         }
 
+        public void SetFacingLocked(bool locked)
+        {
+            IsFacingLocked = locked;
+        }
+
         public void UpdateFacingFromInput(float horizontalInput)
         {
+            if (IsFacingLocked)
+            {
+                return;
+            }
+
             if (horizontalInput > inputThreshold)
             {
                 SetFacing(1);
@@ -36,7 +47,7 @@ namespace MySecondTry.Player
 
         public void SetFacing(int direction)
         {
-            if (direction == 0)
+            if (IsFacingLocked || direction == 0)
             {
                 return;
             }

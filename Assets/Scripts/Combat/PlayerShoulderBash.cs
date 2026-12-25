@@ -21,6 +21,9 @@ namespace MySecondTry.Combat
         [Tooltip("끈끈이벽에 붙는 순간 몸통박치기 상태를 종료할 PlayerWallCling2D")]
         [SerializeField] private PlayerWallCling2D wallCling;
 
+        [Tooltip("어깨뽕 아이템 해금 여부를 확인할 PlayerAbilityUnlocks")]
+        [SerializeField] private PlayerAbilityUnlocks abilityUnlocks;
+
         [Header("질량 기반 작용·반작용 반동 설정")]
         [Tooltip("플레이어의 기준 질량 (적의 질량과 비교해 서로 밀리는 비율이 자동 계산됨)")]
         [Min(0.05f)]
@@ -101,6 +104,11 @@ namespace MySecondTry.Combat
             if (wallCling == null)
             {
                 wallCling = GetComponent<PlayerWallCling2D>();
+            }
+
+            if (abilityUnlocks == null)
+            {
+                abilityUnlocks = GetComponent<PlayerAbilityUnlocks>();
             }
         }
 
@@ -264,6 +272,11 @@ namespace MySecondTry.Combat
 
         private void HandleStepDashStarted(int direction)
         {
+            if (abilityUnlocks != null && !abilityUnlocks.IsShoulderBashUnlocked)
+            {
+                return;
+            }
+
             isBashing = true;
             isBashFromDashJump = false;
             bashDirection = direction >= 0 ? 1 : -1;
@@ -280,6 +293,11 @@ namespace MySecondTry.Combat
 
         private void HandleStepDashJumped(int direction)
         {
+            if (abilityUnlocks != null && !abilityUnlocks.IsShoulderBashUnlocked)
+            {
+                return;
+            }
+
             isBashing = true;
             isBashFromDashJump = true;
             dashJumpGraceTimer = 0.08f;

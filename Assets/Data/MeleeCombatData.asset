@@ -12,17 +12,22 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 98e80dddcddc4314d878dc0e3de7e5b9, type: 3}
   m_Name: MeleeCombatData
   m_EditorClassIdentifier: Assembly-CSharp::MySecondTry.Combat.MeleeCombatData
-  attack1Damage: 8
-  attack2Damage: 12
-  attackCooldown: 0.5
-  comboResetWindow: 1
-  hitboxActiveDuration: 0.14
+  attackDamage: 10
+  attackCooldown: 0.42
+  swingAnimationDuration: 0.22
+  hitboxActiveDuration: 0.16
+  parryReflectMode: 0
+  resetCooldownOnParry: 1
+  parryHitstopDuration: 0.06
+  parryInvulnerabilityDuration: 0.2
   hitboxOffset: {x: 0.95, y: 0}
-  hitboxSize: {x: 1.4, y: 1.2}
+  hitboxSize: {x: 1.75, y: 1.55}
   enemyLayers:
     serializedVersion: 2
     m_Bits: 4294967295
-  groundAttackMoveSpeedMultiplier: 0.29
-  showDebugHitbox: 1
-  attack1DebugColor: {r: 1, g: 0.55, b: 0.1, a: 0.45}
-  attack2DebugColor: {r: 0.2, g: 0.75, b: 1, a: 0.45}
+  projectileLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  groundAttackMoveSpeedMultiplier: 0.35
+  showDebugHitbox: 0
+  debugHitboxColor: {r: 1, g: 0.78, b: 0.2, a: 0.4}

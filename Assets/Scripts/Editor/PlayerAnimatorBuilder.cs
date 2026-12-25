@@ -32,10 +32,13 @@ namespace MySecondTry.EditorTools
             AnimationClip slidingClip = FindClipByPrefix("Character_Sliding");
             AnimationClip stepDashClip = FindClipByPrefix("Character_StepDash");
             AnimationClip wallClingClip = FindClipByPrefix("Character_Sticking");
+            AnimationClip meleeGroundClip = FindClipByPrefix("Character_MeleeAttack");
+            AnimationClip meleeAirClip = FindClipByPrefix("Character_Melee(2)");
 
             if (standingClip == null || walkingClip == null || runningClip == null || turningClip == null
                 || jumpUpClip == null || jumpApexClip == null || fallClip == null
-                || slidingClip == null || stepDashClip == null || wallClingClip == null)
+                || slidingClip == null || stepDashClip == null || wallClingClip == null
+                || meleeGroundClip == null || meleeAirClip == null)
             {
                 EditorUtility.DisplayDialog(
                     "클립 찾기 실패",
@@ -49,13 +52,15 @@ namespace MySecondTry.EditorTools
                     $"Fall: {(fallClip != null ? fallClip.name : "없음")}\n" +
                     $"Sliding: {(slidingClip != null ? slidingClip.name : "없음")}\n" +
                     $"StepDash: {(stepDashClip != null ? stepDashClip.name : "없음")}\n" +
-                    $"WallCling: {(wallClingClip != null ? wallClingClip.name : "없음")}",
+                    $"WallCling: {(wallClingClip != null ? wallClingClip.name : "없음")}\n" +
+                    $"MeleeAttack: {(meleeGroundClip != null ? meleeGroundClip.name : "없음")}\n" +
+                    $"AirMeleeAttack: {(meleeAirClip != null ? meleeAirClip.name : "없음")}",
                     "확인"
                 );
                 return;
             }
 
-            // 파라미터 초기화 후 8개 등록
+            // 파라미터 초기화 후 9개 등록
             while (controller.parameters.Length > 0)
             {
                 controller.RemoveParameter(0);
@@ -68,6 +73,7 @@ namespace MySecondTry.EditorTools
             controller.AddParameter("IsRolling", AnimatorControllerParameterType.Bool);
             controller.AddParameter("IsStepDashing", AnimatorControllerParameterType.Bool);
             controller.AddParameter("IsWallClinging", AnimatorControllerParameterType.Bool);
+            controller.AddParameter("IsMeleeAttacking", AnimatorControllerParameterType.Bool);
 
             AnimatorStateMachine sm = controller.layers[0].stateMachine;
 
@@ -123,6 +129,15 @@ namespace MySecondTry.EditorTools
             wallCling.motion = wallClingClip;
             wallCling.speed = 1.0f;
 
+            // 근접 패링 공격 2개 상태 (지상 / 공중)
+            AnimatorState meleeAttack = sm.AddState("MeleeAttack", new Vector3(260, 500, 0));
+            meleeAttack.motion = meleeGroundClip;
+            meleeAttack.speed = 1.0f;
+
+            AnimatorState airMeleeAttack = sm.AddState("AirMeleeAttack", new Vector3(520, 500, 0));
+            airMeleeAttack.motion = meleeAirClip;
+            airMeleeAttack.speed = 1.0f;
+
             sm.defaultState = standing;
 
             // 지상 상태 전환
@@ -146,6 +161,7 @@ namespace MySecondTry.EditorTools
             ConfigureInstantTransition(anyToStepDash);
             anyToStepDash.canTransitionToSelf = false;
             anyToStepDash.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsRolling");
+            anyToStepDash.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsMeleeAttacking");
             anyToStepDash.AddCondition(AnimatorConditionMode.If, 0f, "IsStepDashing");
 
             AddBoolTransition(stepDash, running, ("IsStepDashing", false), ("IsGrounded", true), ("IsRunning", true));
@@ -164,6 +180,29 @@ namespace MySecondTry.EditorTools
             AddBoolTransition(wallCling, walking, ("IsWallClinging", false), ("IsGrounded", true), ("IsRunning", false), ("IsMoving", true));
             AddBoolTransition(wallCling, standing, ("IsWallClinging", false), ("IsGrounded", true), ("IsMoving", false));
 
+            // Any State -> MeleeAttack (지상 근접 패링) / AirMeleeAttack (공중 근접 패링)
+            AnimatorStateTransition anyToMelee = sm.AddAnyStateTransition(meleeAttack);
+            ConfigureInstantTransition(anyToMelee);
+            anyToMelee.canTransitionToSelf = false;
+            anyToMelee.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsRolling");
+            anyToMelee.AddCondition(AnimatorConditionMode.If, 0f, "IsMeleeAttacking");
+            anyToMelee.AddCondition(AnimatorConditionMode.If, 0f, "IsGrounded");
+
+            AddBoolTransition(meleeAttack, running, ("IsMeleeAttacking", false), ("IsGrounded", true), ("IsRunning", true));
+            AddBoolTransition(meleeAttack, walking, ("IsMeleeAttacking", false), ("IsGrounded", true), ("IsRunning", false), ("IsMoving", true));
+            AddBoolTransition(meleeAttack, standing, ("IsMeleeAttacking", false), ("IsGrounded", true), ("IsMoving", false));
+
+            AnimatorStateTransition anyToAirMelee = sm.AddAnyStateTransition(airMeleeAttack);
+            ConfigureInstantTransition(anyToAirMelee);
+            anyToAirMelee.canTransitionToSelf = false;
+            anyToAirMelee.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsRolling");
+            anyToAirMelee.AddCondition(AnimatorConditionMode.If, 0f, "IsMeleeAttacking");
+            anyToAirMelee.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsGrounded");
+
+            AddBoolTransition(airMeleeAttack, running, ("IsMeleeAttacking", false), ("IsGrounded", true), ("IsRunning", true));
+            AddBoolTransition(airMeleeAttack, walking, ("IsMeleeAttacking", false), ("IsGrounded", true), ("IsRunning", false), ("IsMoving", true));
+            AddBoolTransition(airMeleeAttack, standing, ("IsMeleeAttacking", false), ("IsGrounded", true), ("IsMoving", false));
+
             // Any State -> Turning (지상 고속 방향전환)
             AnimatorStateTransition anyToTurn = sm.AddAnyStateTransition(turning);
             ConfigureInstantTransition(anyToTurn);
@@ -171,6 +210,7 @@ namespace MySecondTry.EditorTools
             anyToTurn.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsRolling");
             anyToTurn.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsStepDashing");
             anyToTurn.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsWallClinging");
+            anyToTurn.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsMeleeAttacking");
             anyToTurn.AddCondition(AnimatorConditionMode.If, 0f, "IsGrounded");
             anyToTurn.AddCondition(AnimatorConditionMode.If, 0f, "IsTurning");
 
@@ -185,6 +225,7 @@ namespace MySecondTry.EditorTools
             anyToJumpUp.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsRolling");
             anyToJumpUp.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsStepDashing");
             anyToJumpUp.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsWallClinging");
+            anyToJumpUp.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsMeleeAttacking");
             anyToJumpUp.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsGrounded");
             anyToJumpUp.AddCondition(AnimatorConditionMode.Greater, ApexVelocityThreshold, "VerticalVelocity");
 
@@ -194,6 +235,7 @@ namespace MySecondTry.EditorTools
             anyToJumpApex.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsRolling");
             anyToJumpApex.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsStepDashing");
             anyToJumpApex.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsWallClinging");
+            anyToJumpApex.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsMeleeAttacking");
             anyToJumpApex.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsGrounded");
             anyToJumpApex.AddCondition(AnimatorConditionMode.Less, ApexVelocityThreshold, "VerticalVelocity");
             anyToJumpApex.AddCondition(AnimatorConditionMode.Greater, -ApexVelocityThreshold, "VerticalVelocity");
@@ -204,6 +246,7 @@ namespace MySecondTry.EditorTools
             anyToFall.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsRolling");
             anyToFall.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsStepDashing");
             anyToFall.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsWallClinging");
+            anyToFall.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsMeleeAttacking");
             anyToFall.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsGrounded");
             anyToFall.AddCondition(AnimatorConditionMode.Less, -ApexVelocityThreshold, "VerticalVelocity");
 
@@ -223,7 +266,7 @@ namespace MySecondTry.EditorTools
             Selection.activeObject = controller;
             EditorUtility.DisplayDialog(
                 "PlayerAnimator 자동 연결 완료!",
-                "지상 4종 + 공중 3종 + 슬라이딩 + 스텝대시 + 벽타기(WallCling) 총 10개 상태를 모두 자동 연결했습니다!",
+                "지상 4종 + 공중 3종 + 슬라이딩 + 스텝대시 + 벽타기 + 근접공격(지상/공중) 총 12개 상태를 모두 자동 연결했습니다!",
                 "확인"
             );
         }

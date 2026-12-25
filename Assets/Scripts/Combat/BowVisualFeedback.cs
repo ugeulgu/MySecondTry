@@ -31,6 +31,9 @@ namespace MySecondTry.Combat
         [Tooltip("체크하면 Shift 슬라이딩(구르기) 중에는 활 오브젝트를 잠깐 숨깁니다")]
         [SerializeField] private bool hideBowWhileRolling = true;
 
+        [Tooltip("체크하면 근접 패링 공격 중(캐릭터 도트에 활이 직접 그려짐)에는 별도 활 오브젝트를 숨깁니다")]
+        [SerializeField] private bool hideBowWhileMeleeAttacking = true;
+
         [Header("Bow 3-Stage Sprites")]
         [Tooltip("평소(비조준) 상태의 활 스프라이트 (Bow.ase)")]
         [SerializeField] private Sprite idleBowSprite;
@@ -153,9 +156,11 @@ namespace MySecondTry.Combat
 
         private void Update()
         {
-            if (hideBowWhileRolling && bowPivot != null && dashController != null)
+            if (bowPivot != null)
             {
-                bool shouldShowBow = !dashController.IsRolling;
+                bool hideForRoll = hideBowWhileRolling && dashController != null && dashController.IsRolling;
+                bool hideForMelee = hideBowWhileMeleeAttacking && meleeAttack != null && meleeAttack.IsAttacking;
+                bool shouldShowBow = !hideForRoll && !hideForMelee;
                 if (bowPivot.gameObject.activeSelf != shouldShowBow)
                 {
                     bowPivot.gameObject.SetActive(shouldShowBow);

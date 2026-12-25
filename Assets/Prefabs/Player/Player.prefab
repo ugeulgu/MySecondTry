@@ -2732,6 +2732,9 @@ GameObject:
   - component: {fileID: 196808195407820679}
   - component: {fileID: 4631428050149956454}
   - component: {fileID: -2482128474979301105}
+  - component: {fileID: 3010789843979081765}
+  - component: {fileID: 1433116805774012075}
+  - component: {fileID: 3384356803737719739}
   m_Layer: 7
   m_Name: Player
   m_TagString: Untagged
@@ -2996,6 +2999,7 @@ MonoBehaviour:
   meleeAttack: {fileID: 0}
   dashController: {fileID: 0}
   hideBowWhileRolling: 1
+  hideBowWhileMeleeAttacking: 1
   idleBowSprite: {fileID: 5538974075546769750, guid: 58bfcaeefcd0a6943b2a0179d4eea011, type: 3}
   aimingBowSprite: {fileID: 4692169168580999802, guid: 582208bb237f935469e53e9edb9a9629, type: 3}
   fullChargeBowSprite: {fileID: 4893889419100333101, guid: a27b8100e6b638d43aae8c930e256c84, type: 3}
@@ -3056,6 +3060,7 @@ MonoBehaviour:
   facing: {fileID: 0}
   dashController: {fileID: 0}
   bowAttack: {fileID: 0}
+  playerHealth: {fileID: 0}
   mainCamera: {fileID: 0}
   debugHitboxSortingOrder: 25
 --- !u!114 &7625797221097882253
@@ -3073,6 +3078,8 @@ MonoBehaviour:
   dashController: {fileID: 0}
   motor: {fileID: 0}
   groundCheck: {fileID: 0}
+  wallCling: {fileID: 0}
+  abilityUnlocks: {fileID: 0}
   playerMass: 1
   baseBashForce: 14
   playerRecoilMultiplier: 1
@@ -3131,7 +3138,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::MySecondTry.Combat.HealthComponent
   maxHealth: 100
   isImmortalDummy: 0
-  postHitInvulnerabilityDuration: 0.5
+  postHitInvulnerabilityDuration: 2
   spriteRenderer: {fileID: 0}
   hitFlashDuration: 0.1
   hitFlashColor: {r: 1, g: 1, b: 1, a: 1}
@@ -3242,6 +3249,8 @@ MonoBehaviour:
   groundCheck: {fileID: 0}
   dashController: {fileID: 0}
   shoulderBash: {fileID: 0}
+  wallCling: {fileID: 0}
+  meleeAttack: {fileID: 0}
   inputReader: {fileID: 0}
   walkSpeedThreshold: 0.25
   runSpeedThreshold: 5.5
@@ -3255,3 +3264,75 @@ MonoBehaviour:
   verticalVelocityParam: VerticalVelocity
   isRollingParam: IsRolling
   isStepDashingParam: IsStepDashing
+  isWallClingingParam: IsWallClinging
+  isMeleeAttackingParam: IsMeleeAttacking
+--- !u!114 &3010789843979081765
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7986357064022103645}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 72ee9af4bc4502b499091bfc210e6e92, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MySecondTry.Player.PlayerAbilityUnlocks
+  isStepDashUnlocked: 0
+  isArrowDoubleJumpUnlocked: 0
+  isAutoRecallUnlocked: 0
+  isChargeShotUnlocked: 0
+  isShoulderBashUnlocked: 0
+--- !u!114 &1433116805774012075
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7986357064022103645}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f590397fd1bfd6241b877fb08d226672, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MySecondTry.Player.PlayerHitReaction2D
+  healthComponent: {fileID: 0}
+  motor: {fileID: 0}
+  facing: {fileID: 0}
+  bowAttack: {fileID: 0}
+  dashController: {fileID: 0}
+  spriteRenderer: {fileID: 0}
+  knockbackHorizontalSpeed: 7.5
+  knockbackVerticalSpeed: 3
+  hitstunControlLockDuration: 0.18
+  hitstopDuration: 0.121
+  enableInvulnBlink: 1
+  blinkInterval: 0.07
+  blinkAlpha: 0.35
+--- !u!114 &3384356803737719739
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7986357064022103645}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f28f6dbe843939a4f85b0e2c425cbf27, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MySecondTry.Player.PlayerRespawn2D
+  healthComponent: {fileID: 0}
+  groundCheck: {fileID: 0}
+  rb: {fileID: 0}
+  inputReader: {fileID: 0}
+  dashController: {fileID: 0}
+  bowAttack: {fileID: 0}
+  arrowInventory: {fileID: 0}
+  playerSpriteRenderer: {fileID: 0}
+  deathRespawnDelay: 0.85
+  postRespawnInvulnerability: 0.8
+  refillArrowsOnDeathRespawn: 1
+  pitRecoveryDelay: 0.35
+  safePosRecordInterval: 0.12
+  safeRespawnUpOffset: 0.15
+  useScreenFade: 1
+  fadeColor: {r: 0, g: 0, b: 0, a: 1}

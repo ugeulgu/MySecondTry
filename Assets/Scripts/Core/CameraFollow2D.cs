@@ -98,11 +98,20 @@ namespace MySecondTry.Core
         [Min(0.01f)]
         [SerializeField] private float damageShakeDuration = 0.2f;
 
+        [Tooltip("투사체 패링 성공 시 화면 흔들림 강도")]
+        [Min(0f)]
+        [SerializeField] private float parryShakeIntensity = 0.24f;
+
+        [Tooltip("투사체 패링 성공 시 화면 흔들림 지속 시간(초)")]
+        [Min(0.01f)]
+        [SerializeField] private float parryShakeDuration = 0.12f;
+
         private Camera cam;
         private PlayerFacing playerFacing;
         private PlayerInputReader inputReader;
         private PlayerBowAttack bowAttack;
         private PlayerShoulderBash shoulderBash;
+        private PlayerMeleeAttack meleeAttack;
         private HealthComponent playerHealth;
         private Rigidbody2D targetRb;
 
@@ -295,6 +304,7 @@ namespace MySecondTry.Core
             inputReader = target.GetComponent<PlayerInputReader>();
             bowAttack = target.GetComponent<PlayerBowAttack>();
             shoulderBash = target.GetComponent<PlayerShoulderBash>();
+            meleeAttack = target.GetComponent<PlayerMeleeAttack>();
             playerHealth = target.GetComponent<HealthComponent>();
             targetRb = target.GetComponent<Rigidbody2D>();
         }
@@ -309,6 +319,11 @@ namespace MySecondTry.Core
             if (shoulderBash != null)
             {
                 shoulderBash.OnBashImpact += HandleBashImpact;
+            }
+
+            if (meleeAttack != null)
+            {
+                meleeAttack.OnParrySucceeded += HandleParrySucceeded;
             }
 
             if (playerHealth != null)
@@ -327,6 +342,11 @@ namespace MySecondTry.Core
             if (shoulderBash != null)
             {
                 shoulderBash.OnBashImpact -= HandleBashImpact;
+            }
+
+            if (meleeAttack != null)
+            {
+                meleeAttack.OnParrySucceeded -= HandleParrySucceeded;
             }
 
             if (playerHealth != null)
@@ -354,6 +374,11 @@ namespace MySecondTry.Core
             float t = Mathf.Clamp01(damageAmount / Mathf.Max(1f, maxDamageShakeReference));
             float intensity = Mathf.Lerp(minDamageShakeIntensity, maxDamageShakeIntensity, t);
             TriggerShake(intensity, damageShakeDuration);
+        }
+
+        private void HandleParrySucceeded()
+        {
+            TriggerShake(parryShakeIntensity, parryShakeDuration);
         }
 
         private void OnDrawGizmosSelected()

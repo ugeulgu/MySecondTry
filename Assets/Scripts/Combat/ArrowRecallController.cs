@@ -21,6 +21,7 @@ namespace MySecondTry.Combat
         private Collider2D arrowCollider;
 
         private float waitTimer;
+        private float manualPickupLockTimer;
         private bool allowManualPickup;
         private float currentRecallSpeed;
 
@@ -102,12 +103,14 @@ namespace MySecondTry.Combat
             Transform player,
             BowCombatData data,
             Vector2 bounceVelocity,
-            float delaySeconds)
+            float delaySeconds,
+            float pickupLockSeconds = 0.2f)
         {
             targetInventory = inventory;
             playerTransform = player;
             combatData = data;
             waitTimer = Mathf.Max(0f, delaySeconds);
+            manualPickupLockTimer = Mathf.Max(0f, pickupLockSeconds);
             allowManualPickup = true;
             state = RecallState.WaitingToRecall;
 
@@ -152,7 +155,12 @@ namespace MySecondTry.Combat
 
             if (state == RecallState.WaitingToRecall)
             {
-                if (allowManualPickup)
+                if (manualPickupLockTimer > 0f)
+                {
+                    manualPickupLockTimer -= Time.deltaTime;
+                }
+
+                if (allowManualPickup && manualPickupLockTimer <= 0f)
                 {
                     float pickupRadius = combatData != null ? combatData.ManualPickupRadius : 1.0f;
                     if (Vector2.Distance(transform.position, playerTransform.position) <= pickupRadius)
@@ -162,10 +170,13 @@ namespace MySecondTry.Combat
                     }
                 }
 
-                waitTimer -= Time.deltaTime;
-                if (waitTimer <= 0f)
+                if (!float.IsPositiveInfinity(waitTimer))
                 {
-                    StartRecalling();
+                    waitTimer -= Time.deltaTime;
+                    if (waitTimer <= 0f)
+                    {
+                        StartRecalling();
+                    }
                 }
 
                 return;
