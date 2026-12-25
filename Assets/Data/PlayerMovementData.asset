@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: PlayerMovementData
   m_EditorClassIdentifier: Assembly-CSharp::MySecondTry.Player.PlayerMovementData
   maxMoveSpeed: 10
-  groundAcceleration: 100
+  groundAcceleration: 50
   groundDeceleration: 70
   groundTurnAcceleration: 90
   airAcceleration: 32

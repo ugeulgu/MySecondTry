@@ -446,5 +446,21 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::MySecondTry.UI.EnemyStuckArrowUI
   arrowTracker: {fileID: 0}
   countText: {fileID: 0}
+  digitSprites:
+  - {fileID: 670814795031923638, guid: a79256587048825489385535862be153, type: 3}
+  - {fileID: 7900780838089738648, guid: a79256587048825489385535862be153, type: 3}
+  - {fileID: 1416596441860725479, guid: a79256587048825489385535862be153, type: 3}
+  - {fileID: -2620720562873491797, guid: a79256587048825489385535862be153, type: 3}
+  - {fileID: 8965164994595886907, guid: a79256587048825489385535862be153, type: 3}
+  - {fileID: 6570525017050025147, guid: a79256587048825489385535862be153, type: 3}
+  - {fileID: -413279314700288026, guid: a79256587048825489385535862be153, type: 3}
+  - {fileID: 2752597447319478250, guid: a79256587048825489385535862be153, type: 3}
+  - {fileID: 3868239735193396272, guid: a79256587048825489385535862be153, type: 3}
+  - {fileID: -3134920464555996898, guid: a79256587048825489385535862be153, type: 3}
+  worldOffset: {x: 0, y: 1.35}
+  digitSpacing: 0.38
+  digitScale: 1
+  digitColor: {r: 1, g: 0, b: 0, a: 1}
+  digitSortingOrder: 20
   displayFormat: '{0}'
   hideWhenZero: 1

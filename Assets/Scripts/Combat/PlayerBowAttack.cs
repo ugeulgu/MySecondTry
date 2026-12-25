@@ -234,7 +234,7 @@ namespace MySecondTry.Combat
                 facing.SetFacing(delta.x > 0f ? 1 : -1);
             }
 
-            bowVisualFeedback?.SetAimDirection(currentAimDirection, isCharging);
+            bowVisualFeedback?.SetAimDirection(currentAimDirection, isCharging, isFullCharged);
         }
 
         private void UpdateChargingState()
@@ -383,6 +383,7 @@ namespace MySecondTry.Combat
                 FireNormalArrow();
             }
 
+            bowVisualFeedback?.TriggerFireRecoil();
             OnArrowFired?.Invoke(wasFullCharged);
             StartNockingRoutine();
         }

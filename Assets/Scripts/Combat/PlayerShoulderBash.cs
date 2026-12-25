@@ -75,6 +75,7 @@ namespace MySecondTry.Combat
         private float dashJumpGraceTimer;
         private int bashDirection = 1;
 
+        public bool IsShoulderBashing => isBashing;
         public event Action<float> OnBashImpact;
 
         private void Awake()

@@ -1,4 +1,5 @@
 using UnityEngine;
+using MySecondTry.Combat;
 
 namespace MySecondTry.Player
 {
@@ -16,6 +17,9 @@ namespace MySecondTry.Player
 
         [Tooltip("구르기/대시 상태를 읽을 PlayerDash2D")]
         [SerializeField] private PlayerDash2D dashController;
+
+        [Tooltip("스텝대시점프 몸통박치기 유지 여부를 읽을 PlayerShoulderBash")]
+        [SerializeField] private PlayerShoulderBash shoulderBash;
 
         [Tooltip("입력 방향을 읽을 PlayerInputReader")]
         [SerializeField] private PlayerInputReader inputReader;
@@ -60,6 +64,9 @@ namespace MySecondTry.Player
         [Tooltip("Animator의 bool 파라미터 이름 (구르기 중 - 추후 구르기 모션용)")]
         [SerializeField] private string isRollingParam = "IsRolling";
 
+        [Tooltip("Animator의 bool 파라미터 이름 (스텝대시 또는 스텝대시점프 몸통박치기 중)")]
+        [SerializeField] private string isStepDashingParam = "IsStepDashing";
+
         private int speedHash;
         private int isMovingHash;
         private int isRunningHash;
@@ -67,6 +74,7 @@ namespace MySecondTry.Player
         private int isGroundedHash;
         private int verticalVelocityHash;
         private int isRollingHash;
+        private int isStepDashingHash;
 
         private bool hasSpeedParam;
         private bool hasIsMovingParam;
@@ -75,6 +83,7 @@ namespace MySecondTry.Player
         private bool hasIsGroundedParam;
         private bool hasVerticalVelocityParam;
         private bool hasIsRollingParam;
+        private bool hasIsStepDashingParam;
 
         private bool isTurningState;
         private float turnHoldTimer;
@@ -89,6 +98,7 @@ namespace MySecondTry.Player
             if (motor == null) motor = GetComponent<PlayerMotor2D>();
             if (groundCheck == null) groundCheck = GetComponent<PlayerGroundCheck>();
             if (dashController == null) dashController = GetComponent<PlayerDash2D>();
+            if (shoulderBash == null) shoulderBash = GetComponent<PlayerShoulderBash>();
             if (inputReader == null) inputReader = GetComponent<PlayerInputReader>();
 
             CacheAnimatorParameters();
@@ -106,13 +116,15 @@ namespace MySecondTry.Player
             float vy = motor.VerticalVelocity;
             bool isGrounded = groundCheck == null || groundCheck.IsGrounded;
             bool isRolling = dashController != null && dashController.IsRolling;
+            bool isStepDashing = (dashController != null && dashController.IsStepDashing)
+                || (shoulderBash != null && shoulderBash.IsShoulderBashing);
             float inputX = inputReader != null ? inputReader.HorizontalInput : 0f;
 
             UpdateTurnState(vx, speed, inputX, isGrounded, isRolling);
 
             bool isMoving = speed >= walkSpeedThreshold;
             bool isRunning = speed >= runSpeedThreshold;
-            IsStandingIdle = isGrounded && !isMoving && !isTurningState && !isRolling;
+            IsStandingIdle = isGrounded && !isMoving && !isTurningState && !isRolling && !isStepDashing;
 
             if (hasSpeedParam) animator.SetFloat(speedHash, speed);
             if (hasIsMovingParam) animator.SetBool(isMovingHash, isMoving);
@@ -121,6 +133,7 @@ namespace MySecondTry.Player
             if (hasIsGroundedParam) animator.SetBool(isGroundedHash, isGrounded);
             if (hasVerticalVelocityParam) animator.SetFloat(verticalVelocityHash, vy);
             if (hasIsRollingParam) animator.SetBool(isRollingHash, isRolling);
+            if (hasIsStepDashingParam) animator.SetBool(isStepDashingHash, isStepDashing);
         }
 
         private void UpdateTurnState(float vx, float speed, float inputX, bool isGrounded, bool isRolling)
@@ -171,6 +184,7 @@ namespace MySecondTry.Player
             isGroundedHash = Animator.StringToHash(isGroundedParam);
             verticalVelocityHash = Animator.StringToHash(verticalVelocityParam);
             isRollingHash = Animator.StringToHash(isRollingParam);
+            isStepDashingHash = Animator.StringToHash(isStepDashingParam);
 
             if (animator == null || animator.runtimeAnimatorController == null)
             {
@@ -188,6 +202,7 @@ namespace MySecondTry.Player
                 else if (hash == isGroundedHash) hasIsGroundedParam = true;
                 else if (hash == verticalVelocityHash) hasVerticalVelocityParam = true;
                 else if (hash == isRollingHash) hasIsRollingParam = true;
+                else if (hash == isStepDashingHash) hasIsStepDashingParam = true;
             }
         }
     }

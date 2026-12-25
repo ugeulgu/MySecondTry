@@ -2345,7 +2345,7 @@ MonoBehaviour:
   neckAnchor: {fileID: 0}
   dashController: {fileID: 0}
   facing: {fileID: 0}
-  rollAnchorOffset: {x: 0, y: -0.55}
+  rollAnchorOffset: {x: -0.3, y: -0.55}
   segmentCount: 6
   segmentLength: 0.2
   startWidth: 0.18
@@ -2454,8 +2454,8 @@ Transform:
   m_GameObject: {fileID: 7311285926072461410}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.55, y: 0, z: 0}
-  m_LocalScale: {x: 0.15, y: 0.8, z: 1}
+  m_LocalPosition: {x: 0.35, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 3515892501349633795}
@@ -2507,10 +2507,10 @@ SpriteRenderer:
   m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 0
   m_SortingLayer: 0
-  m_SortingOrder: 0
+  m_SortingOrder: 2
   m_MaskInteraction: 0
-  m_Sprite: {fileID: 7482667652216324306, guid: 311925a002f4447b3a28927169b83ea6, type: 3}
-  m_Color: {r: 0.4811321, g: 0.2375074, b: 0.2042542, a: 1}
+  m_Sprite: {fileID: 5538974075546769750, guid: 58bfcaeefcd0a6943b2a0179d4eea011, type: 3}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
   m_DrawMode: 0
@@ -2546,8 +2546,8 @@ Transform:
   m_GameObject: {fileID: 7319530450697683222}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.65, y: 0, z: 0}
-  m_LocalScale: {x: 0.5, y: 0.08, z: 1}
+  m_LocalPosition: {x: 0.53, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 3515892501349633795}
@@ -2599,10 +2599,10 @@ SpriteRenderer:
   m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 0
   m_SortingLayer: 0
-  m_SortingOrder: 0
+  m_SortingOrder: 3
   m_MaskInteraction: 0
-  m_Sprite: {fileID: 7482667652216324306, guid: 311925a002f4447b3a28927169b83ea6, type: 3}
-  m_Color: {r: 0.990566, g: 0.7695632, b: 0, a: 1}
+  m_Sprite: {fileID: -7059214870819841461, guid: f9a64af6e1ae0e24b9ea278ed5bfb9eb, type: 3}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
   m_DrawMode: 0
@@ -2993,6 +2993,22 @@ MonoBehaviour:
   bowSpriteRenderer: {fileID: 648319622358986119}
   nockedArrowVisual: {fileID: 7319530450697683222}
   fullChargeParticles: {fileID: 3178711899318532906}
+  meleeAttack: {fileID: 0}
+  dashController: {fileID: 0}
+  hideBowWhileRolling: 1
+  idleBowSprite: {fileID: 5538974075546769750, guid: 58bfcaeefcd0a6943b2a0179d4eea011, type: 3}
+  aimingBowSprite: {fileID: 4692169168580999802, guid: 582208bb237f935469e53e9edb9a9629, type: 3}
+  fullChargeBowSprite: {fileID: 4893889419100333101, guid: a27b8100e6b638d43aae8c930e256c84, type: 3}
+  aimArrowPullBack: 0.12
+  fullChargeArrowPullBack: 0.24
+  arrowPullSmoothSpeed: 20
+  fireRecoilDistance: 0.15
+  fireRecoilReturnSpeed: 16
+  meleeSwingDuration: 0.16
+  hit1StartAngle: 75
+  hit1EndAngle: -70
+  hit2StartAngle: -75
+  hit2EndAngle: 70
   aimFollowOnlyWhileCharging: 1
   relaxedBowAngle: -28
   aimRotateSmoothSpeed: 24
@@ -3225,6 +3241,7 @@ MonoBehaviour:
   motor: {fileID: 0}
   groundCheck: {fileID: 0}
   dashController: {fileID: 0}
+  shoulderBash: {fileID: 0}
   inputReader: {fileID: 0}
   walkSpeedThreshold: 0.25
   runSpeedThreshold: 5.5
@@ -3237,3 +3254,4 @@ MonoBehaviour:
   isGroundedParam: IsGrounded
   verticalVelocityParam: VerticalVelocity
   isRollingParam: IsRolling
+  isStepDashingParam: IsStepDashing

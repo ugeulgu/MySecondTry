@@ -144,9 +144,11 @@ namespace MySecondTry.Player
                 }
             }
 
+            bool isGroundedOrWallClinging = (groundCheck != null && groundCheck.IsGrounded)
+                || (wallCling != null && wallCling.IsWallClinging);
+
             if (movementData != null
-                && groundCheck != null
-                && groundCheck.IsGrounded
+                && isGroundedOrWallClinging
                 && !IsStepDashing
                 && airStepDashRefillLockTimer <= 0f)
             {
