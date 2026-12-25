@@ -31,10 +31,11 @@ namespace MySecondTry.EditorTools
             AnimationClip fallClip = FindClipByPrefix("Character_Fall");
             AnimationClip slidingClip = FindClipByPrefix("Character_Sliding");
             AnimationClip stepDashClip = FindClipByPrefix("Character_StepDash");
+            AnimationClip wallClingClip = FindClipByPrefix("Character_Sticking");
 
             if (standingClip == null || walkingClip == null || runningClip == null || turningClip == null
                 || jumpUpClip == null || jumpApexClip == null || fallClip == null
-                || slidingClip == null || stepDashClip == null)
+                || slidingClip == null || stepDashClip == null || wallClingClip == null)
             {
                 EditorUtility.DisplayDialog(
                     "클립 찾기 실패",
@@ -47,13 +48,14 @@ namespace MySecondTry.EditorTools
                     $"JumpApex: {(jumpApexClip != null ? jumpApexClip.name : "없음")}\n" +
                     $"Fall: {(fallClip != null ? fallClip.name : "없음")}\n" +
                     $"Sliding: {(slidingClip != null ? slidingClip.name : "없음")}\n" +
-                    $"StepDash: {(stepDashClip != null ? stepDashClip.name : "없음")}",
+                    $"StepDash: {(stepDashClip != null ? stepDashClip.name : "없음")}\n" +
+                    $"WallCling: {(wallClingClip != null ? wallClingClip.name : "없음")}",
                     "확인"
                 );
                 return;
             }
 
-            // 파라미터 초기화 후 7개 등록
+            // 파라미터 초기화 후 8개 등록
             while (controller.parameters.Length > 0)
             {
                 controller.RemoveParameter(0);
@@ -65,6 +67,7 @@ namespace MySecondTry.EditorTools
             controller.AddParameter("VerticalVelocity", AnimatorControllerParameterType.Float);
             controller.AddParameter("IsRolling", AnimatorControllerParameterType.Bool);
             controller.AddParameter("IsStepDashing", AnimatorControllerParameterType.Bool);
+            controller.AddParameter("IsWallClinging", AnimatorControllerParameterType.Bool);
 
             AnimatorStateMachine sm = controller.layers[0].stateMachine;
 
@@ -116,6 +119,10 @@ namespace MySecondTry.EditorTools
             stepDash.motion = stepDashClip;
             stepDash.speed = 1.0f;
 
+            AnimatorState wallCling = sm.AddState("WallCling", new Vector3(1020, 230, 0));
+            wallCling.motion = wallClingClip;
+            wallCling.speed = 1.0f;
+
             sm.defaultState = standing;
 
             // 지상 상태 전환
@@ -145,12 +152,25 @@ namespace MySecondTry.EditorTools
             AddBoolTransition(stepDash, walking, ("IsStepDashing", false), ("IsGrounded", true), ("IsRunning", false), ("IsMoving", true));
             AddBoolTransition(stepDash, standing, ("IsStepDashing", false), ("IsGrounded", true), ("IsMoving", false));
 
+            // Any State -> WallCling (끈끈이벽 벽타기)
+            AnimatorStateTransition anyToWallCling = sm.AddAnyStateTransition(wallCling);
+            ConfigureInstantTransition(anyToWallCling);
+            anyToWallCling.canTransitionToSelf = false;
+            anyToWallCling.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsRolling");
+            anyToWallCling.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsStepDashing");
+            anyToWallCling.AddCondition(AnimatorConditionMode.If, 0f, "IsWallClinging");
+
+            AddBoolTransition(wallCling, running, ("IsWallClinging", false), ("IsGrounded", true), ("IsRunning", true));
+            AddBoolTransition(wallCling, walking, ("IsWallClinging", false), ("IsGrounded", true), ("IsRunning", false), ("IsMoving", true));
+            AddBoolTransition(wallCling, standing, ("IsWallClinging", false), ("IsGrounded", true), ("IsMoving", false));
+
             // Any State -> Turning (지상 고속 방향전환)
             AnimatorStateTransition anyToTurn = sm.AddAnyStateTransition(turning);
             ConfigureInstantTransition(anyToTurn);
             anyToTurn.canTransitionToSelf = false;
             anyToTurn.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsRolling");
             anyToTurn.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsStepDashing");
+            anyToTurn.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsWallClinging");
             anyToTurn.AddCondition(AnimatorConditionMode.If, 0f, "IsGrounded");
             anyToTurn.AddCondition(AnimatorConditionMode.If, 0f, "IsTurning");
 
@@ -158,12 +178,13 @@ namespace MySecondTry.EditorTools
             AddBoolTransition(turning, walking, ("IsGrounded", true), ("IsTurning", false), ("IsRunning", false), ("IsMoving", true));
             AddBoolTransition(turning, standing, ("IsGrounded", true), ("IsTurning", false), ("IsMoving", false));
 
-            // Any State -> JumpUp / JumpApex / Fall (공중 상태 - 스텝대시점프 중에는 발동 차단!)
+            // Any State -> JumpUp / JumpApex / Fall (공중 상태)
             AnimatorStateTransition anyToJumpUp = sm.AddAnyStateTransition(jumpUp);
             ConfigureInstantTransition(anyToJumpUp);
             anyToJumpUp.canTransitionToSelf = false;
             anyToJumpUp.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsRolling");
             anyToJumpUp.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsStepDashing");
+            anyToJumpUp.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsWallClinging");
             anyToJumpUp.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsGrounded");
             anyToJumpUp.AddCondition(AnimatorConditionMode.Greater, ApexVelocityThreshold, "VerticalVelocity");
 
@@ -172,6 +193,7 @@ namespace MySecondTry.EditorTools
             anyToJumpApex.canTransitionToSelf = false;
             anyToJumpApex.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsRolling");
             anyToJumpApex.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsStepDashing");
+            anyToJumpApex.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsWallClinging");
             anyToJumpApex.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsGrounded");
             anyToJumpApex.AddCondition(AnimatorConditionMode.Less, ApexVelocityThreshold, "VerticalVelocity");
             anyToJumpApex.AddCondition(AnimatorConditionMode.Greater, -ApexVelocityThreshold, "VerticalVelocity");
@@ -181,6 +203,7 @@ namespace MySecondTry.EditorTools
             anyToFall.canTransitionToSelf = false;
             anyToFall.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsRolling");
             anyToFall.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsStepDashing");
+            anyToFall.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsWallClinging");
             anyToFall.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsGrounded");
             anyToFall.AddCondition(AnimatorConditionMode.Less, -ApexVelocityThreshold, "VerticalVelocity");
 
@@ -200,7 +223,7 @@ namespace MySecondTry.EditorTools
             Selection.activeObject = controller;
             EditorUtility.DisplayDialog(
                 "PlayerAnimator 자동 연결 완료!",
-                "지상 4종 + 공중 3종 + 슬라이딩 + 스텝대시(스텝대시점프 유지!) 총 9개 상태를 모두 자동 연결했습니다!",
+                "지상 4종 + 공중 3종 + 슬라이딩 + 스텝대시 + 벽타기(WallCling) 총 10개 상태를 모두 자동 연결했습니다!",
                 "확인"
             );
         }

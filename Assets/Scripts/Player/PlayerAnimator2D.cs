@@ -21,6 +21,9 @@ namespace MySecondTry.Player
         [Tooltip("스텝대시점프 몸통박치기 유지 여부를 읽을 PlayerShoulderBash")]
         [SerializeField] private PlayerShoulderBash shoulderBash;
 
+        [Tooltip("끈끈이벽 벽타기 상태를 읽을 PlayerWallCling2D")]
+        [SerializeField] private PlayerWallCling2D wallCling;
+
         [Tooltip("입력 방향을 읽을 PlayerInputReader")]
         [SerializeField] private PlayerInputReader inputReader;
 
@@ -67,6 +70,9 @@ namespace MySecondTry.Player
         [Tooltip("Animator의 bool 파라미터 이름 (스텝대시 또는 스텝대시점프 몸통박치기 중)")]
         [SerializeField] private string isStepDashingParam = "IsStepDashing";
 
+        [Tooltip("Animator의 bool 파라미터 이름 (끈끈이벽 벽타기 중)")]
+        [SerializeField] private string isWallClingingParam = "IsWallClinging";
+
         private int speedHash;
         private int isMovingHash;
         private int isRunningHash;
@@ -75,6 +81,7 @@ namespace MySecondTry.Player
         private int verticalVelocityHash;
         private int isRollingHash;
         private int isStepDashingHash;
+        private int isWallClingingHash;
 
         private bool hasSpeedParam;
         private bool hasIsMovingParam;
@@ -84,6 +91,7 @@ namespace MySecondTry.Player
         private bool hasVerticalVelocityParam;
         private bool hasIsRollingParam;
         private bool hasIsStepDashingParam;
+        private bool hasIsWallClingingParam;
 
         private bool isTurningState;
         private float turnHoldTimer;
@@ -99,6 +107,7 @@ namespace MySecondTry.Player
             if (groundCheck == null) groundCheck = GetComponent<PlayerGroundCheck>();
             if (dashController == null) dashController = GetComponent<PlayerDash2D>();
             if (shoulderBash == null) shoulderBash = GetComponent<PlayerShoulderBash>();
+            if (wallCling == null) wallCling = GetComponent<PlayerWallCling2D>();
             if (inputReader == null) inputReader = GetComponent<PlayerInputReader>();
 
             CacheAnimatorParameters();
@@ -118,13 +127,14 @@ namespace MySecondTry.Player
             bool isRolling = dashController != null && dashController.IsRolling;
             bool isStepDashing = (dashController != null && dashController.IsStepDashing)
                 || (shoulderBash != null && shoulderBash.IsShoulderBashing);
+            bool isWallClinging = wallCling != null && wallCling.IsWallClinging;
             float inputX = inputReader != null ? inputReader.HorizontalInput : 0f;
 
             UpdateTurnState(vx, speed, inputX, isGrounded, isRolling);
 
             bool isMoving = speed >= walkSpeedThreshold;
             bool isRunning = speed >= runSpeedThreshold;
-            IsStandingIdle = isGrounded && !isMoving && !isTurningState && !isRolling && !isStepDashing;
+            IsStandingIdle = isGrounded && !isMoving && !isTurningState && !isRolling && !isStepDashing && !isWallClinging;
 
             if (hasSpeedParam) animator.SetFloat(speedHash, speed);
             if (hasIsMovingParam) animator.SetBool(isMovingHash, isMoving);
@@ -134,6 +144,7 @@ namespace MySecondTry.Player
             if (hasVerticalVelocityParam) animator.SetFloat(verticalVelocityHash, vy);
             if (hasIsRollingParam) animator.SetBool(isRollingHash, isRolling);
             if (hasIsStepDashingParam) animator.SetBool(isStepDashingHash, isStepDashing);
+            if (hasIsWallClingingParam) animator.SetBool(isWallClingingHash, isWallClinging);
         }
 
         private void UpdateTurnState(float vx, float speed, float inputX, bool isGrounded, bool isRolling)
@@ -185,6 +196,7 @@ namespace MySecondTry.Player
             verticalVelocityHash = Animator.StringToHash(verticalVelocityParam);
             isRollingHash = Animator.StringToHash(isRollingParam);
             isStepDashingHash = Animator.StringToHash(isStepDashingParam);
+            isWallClingingHash = Animator.StringToHash(isWallClingingParam);
 
             if (animator == null || animator.runtimeAnimatorController == null)
             {
@@ -203,6 +215,7 @@ namespace MySecondTry.Player
                 else if (hash == verticalVelocityHash) hasVerticalVelocityParam = true;
                 else if (hash == isRollingHash) hasIsRollingParam = true;
                 else if (hash == isStepDashingHash) hasIsStepDashingParam = true;
+                else if (hash == isWallClingingHash) hasIsWallClingingParam = true;
             }
         }
     }

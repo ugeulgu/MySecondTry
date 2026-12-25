@@ -18,6 +18,9 @@ namespace MySecondTry.Combat
         [Tooltip("스텝 대시 점프 착지 여부를 확인할 PlayerGroundCheck")]
         [SerializeField] private PlayerGroundCheck groundCheck;
 
+        [Tooltip("끈끈이벽에 붙는 순간 몸통박치기 상태를 종료할 PlayerWallCling2D")]
+        [SerializeField] private PlayerWallCling2D wallCling;
+
         [Header("질량 기반 작용·반작용 반동 설정")]
         [Tooltip("플레이어의 기준 질량 (적의 질량과 비교해 서로 밀리는 비율이 자동 계산됨)")]
         [Min(0.05f)]
@@ -94,6 +97,11 @@ namespace MySecondTry.Combat
             {
                 groundCheck = GetComponent<PlayerGroundCheck>();
             }
+
+            if (wallCling == null)
+            {
+                wallCling = GetComponent<PlayerWallCling2D>();
+            }
         }
 
         private void OnEnable()
@@ -108,6 +116,11 @@ namespace MySecondTry.Combat
             {
                 motor.OnStepDashJumped += HandleStepDashJumped;
             }
+
+            if (wallCling != null)
+            {
+                wallCling.OnWallClingStarted += HandleWallClingStarted;
+            }
         }
 
         private void OnDisable()
@@ -121,6 +134,11 @@ namespace MySecondTry.Combat
             if (motor != null)
             {
                 motor.OnStepDashJumped -= HandleStepDashJumped;
+            }
+
+            if (wallCling != null)
+            {
+                wallCling.OnWallClingStarted -= HandleWallClingStarted;
             }
 
             isBashing = false;
@@ -267,6 +285,11 @@ namespace MySecondTry.Combat
             dashJumpGraceTimer = 0.08f;
             bashDirection = direction >= 0 ? 1 : -1;
             bashedTargetsThisDash.Clear();
+        }
+
+        private void HandleWallClingStarted(int wallDirection)
+        {
+            EndBash();
         }
 
         private void EndBash()

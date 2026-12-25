@@ -186,6 +186,32 @@ namespace MySecondTry.Combat
         [Min(1)]
         [SerializeField] private int maxAirArrowJumps = 1;
 
+        [Header("Arrow Double-Jump Recoil VFX")]
+        [Tooltip("화살 더블점프 반동 충격파 이펙트가 사라지는 전체 시간(초)")]
+        [Range(0.08f, 0.6f)]
+        [SerializeField] private float arrowJumpVfxDuration = 0.24f;
+
+        [Tooltip("납작한 타원형 바람 충격파 고리의 최대 가로 반지름")]
+        [Min(0.2f)]
+        [SerializeField] private float arrowJumpRingRadiusX = 1.15f;
+
+        [Tooltip("납작한 타원형 바람 충격파 고리의 최대 세로 반지름 (작을수록 납작해 보임)")]
+        [Min(0.05f)]
+        [SerializeField] private float arrowJumpRingRadiusY = 0.26f;
+
+        [Tooltip("충격파 고리 및 도트 바람 입자 색상")]
+        [SerializeField] private Color arrowJumpRingColor = new Color(1f, 0.96f, 0.86f, 0.92f);
+
+        [Tooltip("발밑 아래쪽 화살 발사 섬광 색상")]
+        [SerializeField] private Color arrowJumpFlashColor = new Color(1f, 0.84f, 0.4f, 1f);
+
+        [Tooltip("좌우로 톡 튀는 작은 도트 티끌 개수")]
+        [Range(0, 12)]
+        [SerializeField] private int arrowJumpSparkCount = 6;
+
+        [Tooltip("플레이어 중심 기준 반동 이펙트가 생성될 발밑 Y 오프셋")]
+        [SerializeField] private float arrowJumpVfxYOffset = -0.85f;
+
         public int MaxArrows => maxArrows;
         public int StartingArrows => Mathf.Clamp(startingArrows, 0, maxArrows);
 
@@ -240,5 +266,13 @@ namespace MySecondTry.Combat
 
         public float ArrowDoubleJumpVelocity => arrowDoubleJumpVelocity;
         public int MaxAirArrowJumps => maxAirArrowJumps;
+
+        public float ArrowJumpVfxDuration => arrowJumpVfxDuration;
+        public float ArrowJumpRingRadiusX => arrowJumpRingRadiusX;
+        public float ArrowJumpRingRadiusY => arrowJumpRingRadiusY;
+        public Color ArrowJumpRingColor => arrowJumpRingColor;
+        public Color ArrowJumpFlashColor => arrowJumpFlashColor;
+        public int ArrowJumpSparkCount => arrowJumpSparkCount;
+        public float ArrowJumpVfxYOffset => arrowJumpVfxYOffset;
     }
 }

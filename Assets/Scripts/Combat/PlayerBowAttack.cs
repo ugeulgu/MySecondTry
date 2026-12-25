@@ -53,6 +53,7 @@ namespace MySecondTry.Combat
         private Collider2D playerCollider;
         private Rigidbody2D playerRb;
         private PlayerGroundCheck groundCheck;
+        private PlayerWallCling2D wallCling;
         private PlayerAbilityUnlocks abilityUnlocks;
         private PuzzleZone2D activePuzzleZone;
         private int remainingAirArrowJumps;
@@ -79,6 +80,7 @@ namespace MySecondTry.Combat
             playerCollider = GetComponent<Collider2D>();
             playerRb = GetComponent<Rigidbody2D>();
             groundCheck = GetComponent<PlayerGroundCheck>();
+            wallCling = GetComponent<PlayerWallCling2D>();
             abilityUnlocks = GetComponent<PlayerAbilityUnlocks>();
 
             if (inputReader == null) inputReader = GetComponent<PlayerInputReader>();
@@ -229,7 +231,8 @@ namespace MySecondTry.Combat
                 currentAimDirection = delta.normalized;
             }
 
-            if (isCharging && facing != null && Mathf.Abs(delta.x) > 0.15f)
+            bool isClingingToWall = wallCling != null && wallCling.IsWallClinging;
+            if (isCharging && !isClingingToWall && facing != null && Mathf.Abs(delta.x) > 0.15f)
             {
                 facing.SetFacing(delta.x > 0f ? 1 : -1);
             }
@@ -352,6 +355,9 @@ namespace MySecondTry.Combat
 
             float currentVx = playerRb != null ? playerRb.linearVelocity.x : 0f;
             motor?.ApplyExternalImpulse(new Vector2(currentVx, combatData.ArrowDoubleJumpVelocity), 0.04f);
+
+            Vector2 vfxPos = (Vector2)transform.position + new Vector2(0f, combatData.ArrowJumpVfxYOffset);
+            ArrowJumpBurstVFX.Spawn(vfxPos, combatData);
 
             OnArrowFired?.Invoke(false);
             StartNockingRoutine();
