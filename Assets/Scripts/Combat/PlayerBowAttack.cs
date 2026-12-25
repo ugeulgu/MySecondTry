@@ -234,7 +234,7 @@ namespace MySecondTry.Combat
                 facing.SetFacing(delta.x > 0f ? 1 : -1);
             }
 
-            bowVisualFeedback?.SetAimDirection(currentAimDirection);
+            bowVisualFeedback?.SetAimDirection(currentAimDirection, isCharging);
         }
 
         private void UpdateChargingState()

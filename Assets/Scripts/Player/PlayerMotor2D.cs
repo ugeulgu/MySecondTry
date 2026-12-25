@@ -27,6 +27,9 @@ namespace MySecondTry.Player
         private float fallGravityMultiplierOverride = 1f;
         private float externalControlLockTimer;
 
+        public float HorizontalVelocity => rb != null ? rb.linearVelocity.x : 0f;
+        public float VerticalVelocity => rb != null ? rb.linearVelocity.y : 0f;
+
         public event Action OnJumped;
         public event Action<int> OnStepDashJumped;
 
@@ -201,7 +204,15 @@ namespace MySecondTry.Player
             rb.linearVelocity = velocity;
             if (externalControlLockTimer <= 0f)
             {
-                facing?.UpdateFacingFromInput(inputX);
+                bool isSkiddingOnGround = isGrounded
+                    && Mathf.Abs(inputX) > horizontalDeadzone
+                    && Mathf.Abs(velocity.x) > 0.25f
+                    && Mathf.Sign(inputX) != Mathf.Sign(velocity.x);
+
+                if (!isSkiddingOnGround)
+                {
+                    facing?.UpdateFacingFromInput(inputX);
+                }
             }
         }
 
