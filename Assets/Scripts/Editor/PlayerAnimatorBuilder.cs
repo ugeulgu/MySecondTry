@@ -34,11 +34,12 @@ namespace MySecondTry.EditorTools
             AnimationClip wallClingClip = FindClipByPrefix("Character_Sticking");
             AnimationClip meleeGroundClip = FindClipByPrefix("Character_MeleeAttack");
             AnimationClip meleeAirClip = FindClipByPrefix("Character_Melee(2)");
+            AnimationClip edgeBalanceClip = FindClipByPrefix("Character_EdgeBalance");
 
             if (standingClip == null || walkingClip == null || runningClip == null || turningClip == null
                 || jumpUpClip == null || jumpApexClip == null || fallClip == null
                 || slidingClip == null || stepDashClip == null || wallClingClip == null
-                || meleeGroundClip == null || meleeAirClip == null)
+                || meleeGroundClip == null || meleeAirClip == null || edgeBalanceClip == null)
             {
                 EditorUtility.DisplayDialog(
                     "클립 찾기 실패",
@@ -54,13 +55,14 @@ namespace MySecondTry.EditorTools
                     $"StepDash: {(stepDashClip != null ? stepDashClip.name : "없음")}\n" +
                     $"WallCling: {(wallClingClip != null ? wallClingClip.name : "없음")}\n" +
                     $"MeleeAttack: {(meleeGroundClip != null ? meleeGroundClip.name : "없음")}\n" +
-                    $"AirMeleeAttack: {(meleeAirClip != null ? meleeAirClip.name : "없음")}",
+                    $"AirMeleeAttack: {(meleeAirClip != null ? meleeAirClip.name : "없음")}\n" +
+                    $"EdgeBalance: {(edgeBalanceClip != null ? edgeBalanceClip.name : "없음")}",
                     "확인"
                 );
                 return;
             }
 
-            // 파라미터 초기화 후 9개 등록
+            // 파라미터 초기화 후 10개 등록
             while (controller.parameters.Length > 0)
             {
                 controller.RemoveParameter(0);
@@ -74,6 +76,7 @@ namespace MySecondTry.EditorTools
             controller.AddParameter("IsStepDashing", AnimatorControllerParameterType.Bool);
             controller.AddParameter("IsWallClinging", AnimatorControllerParameterType.Bool);
             controller.AddParameter("IsMeleeAttacking", AnimatorControllerParameterType.Bool);
+            controller.AddParameter("IsEdgeBalancing", AnimatorControllerParameterType.Bool);
 
             AnimatorStateMachine sm = controller.layers[0].stateMachine;
 
@@ -138,11 +141,20 @@ namespace MySecondTry.EditorTools
             airMeleeAttack.motion = meleeAirClip;
             airMeleeAttack.speed = 1.0f;
 
+            // 모서리 균형 잡기 상태
+            AnimatorState edgeBalance = sm.AddState("EdgeBalance", new Vector3(40, 100, 0));
+            edgeBalance.motion = edgeBalanceClip;
+            edgeBalance.speed = 1.0f;
+
             sm.defaultState = standing;
 
             // 지상 상태 전환
+            AddBoolTransition(standing, edgeBalance, ("IsGrounded", true), ("IsEdgeBalancing", true));
+            AddBoolTransition(edgeBalance, standing, ("IsGrounded", true), ("IsEdgeBalancing", false), ("IsMoving", false));
+            AddBoolTransition(edgeBalance, walking, ("IsGrounded", true), ("IsMoving", true));
             AddBoolTransition(standing, walking, ("IsGrounded", true), ("IsMoving", true));
-            AddBoolTransition(walking, standing, ("IsGrounded", true), ("IsMoving", false));
+            AddBoolTransition(walking, edgeBalance, ("IsGrounded", true), ("IsMoving", false), ("IsEdgeBalancing", true));
+            AddBoolTransition(walking, standing, ("IsGrounded", true), ("IsMoving", false), ("IsEdgeBalancing", false));
             AddBoolTransition(walking, running, ("IsGrounded", true), ("IsRunning", true));
             AddBoolTransition(running, walking, ("IsGrounded", true), ("IsRunning", false));
 
@@ -266,7 +278,7 @@ namespace MySecondTry.EditorTools
             Selection.activeObject = controller;
             EditorUtility.DisplayDialog(
                 "PlayerAnimator 자동 연결 완료!",
-                "지상 4종 + 공중 3종 + 슬라이딩 + 스텝대시 + 벽타기 + 근접공격(지상/공중) 총 12개 상태를 모두 자동 연결했습니다!",
+                "지상 4종 + 공중 3종 + 슬라이딩 + 스텝대시 + 벽타기 + 근접공격(지상/공중) + 모서리 균형(EdgeBalance) 총 13개 상태를 모두 자동 연결했습니다!",
                 "확인"
             );
         }

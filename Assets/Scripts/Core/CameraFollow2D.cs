@@ -123,12 +123,23 @@ namespace MySecondTry.Core
         private float shakeDuration;
         private float shakeIntensity;
 
+        private float defaultOrthographicSize;
+        private object activeZoomSource;
+        private float targetZoomSize;
+        private float activeZoomSmoothSpeed = 5f;
+
         public CameraFollowMode FollowMode => followMode;
+        public float DefaultOrthographicSize => defaultOrthographicSize;
 
         private void Awake()
         {
             cam = GetComponent<Camera>();
             fixedCameraZ = transform.position.z;
+            if (cam != null && cam.orthographic)
+            {
+                defaultOrthographicSize = cam.orthographicSize;
+                targetZoomSize = defaultOrthographicSize;
+            }
 
             if (target == null)
             {
@@ -176,8 +187,34 @@ namespace MySecondTry.Core
             }
         }
 
+        public void SetZoomFactorOverride(object source, float zoomFactor, float smoothSpeed = 5f)
+        {
+            if (cam == null || !cam.orthographic || source == null)
+            {
+                return;
+            }
+
+            activeZoomSource = source;
+            targetZoomSize = Mathf.Max(0.5f, defaultOrthographicSize * Mathf.Clamp(zoomFactor, 0.25f, 2f));
+            activeZoomSmoothSpeed = Mathf.Max(0.5f, smoothSpeed);
+        }
+
+        public void ClearZoomOverride(object source, float smoothSpeed = 5f)
+        {
+            if (activeZoomSource != source)
+            {
+                return;
+            }
+
+            activeZoomSource = null;
+            targetZoomSize = defaultOrthographicSize;
+            activeZoomSmoothSpeed = Mathf.Max(0.5f, smoothSpeed);
+        }
+
         private void LateUpdate()
         {
+            UpdateCameraZoom();
+
             if (target == null)
             {
                 return;
@@ -278,6 +315,26 @@ namespace MySecondTry.Core
             pos.x = minX <= maxX ? Mathf.Clamp(pos.x, minX, maxX) : (minBounds.x + maxBounds.x) * 0.5f;
             pos.y = minY <= maxY ? Mathf.Clamp(pos.y, minY, maxY) : (minBounds.y + maxBounds.y) * 0.5f;
             return pos;
+        }
+
+        private void UpdateCameraZoom()
+        {
+            if (cam == null || !cam.orthographic || defaultOrthographicSize <= 0f)
+            {
+                return;
+            }
+
+            if (Mathf.Abs(cam.orthographicSize - targetZoomSize) <= 0.001f)
+            {
+                cam.orthographicSize = targetZoomSize;
+                return;
+            }
+
+            cam.orthographicSize = Mathf.Lerp(
+                cam.orthographicSize,
+                targetZoomSize,
+                1f - Mathf.Exp(-activeZoomSmoothSpeed * Time.deltaTime)
+            );
         }
 
         private Vector2 ComputeShakeOffset()

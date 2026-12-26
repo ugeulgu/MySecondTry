@@ -34,6 +34,8 @@ namespace MySecondTry.Player
         [SerializeField] private string resetPuzzleActionName = "ResetPuzzle";
         [Tooltip("활 차지샷 활성화 ON/OFF 전환 액션 이름 (기본: Q)")]
         [SerializeField] private string toggleChargeModeActionName = "ToggleChargeMode";
+        [Tooltip("표지판 읽기, 아이템 줍기 등 범용 상호작용 액션 이름 (기본: Z)")]
+        [SerializeField] private string interactActionName = "Interact";
 
         [Header("Double-Tap Detection")]
         [Tooltip("좌/우 방향 입력으로 인정할 최소 축 크기")]
@@ -54,6 +56,7 @@ namespace MySecondTry.Player
         private InputAction recallArrowsAction;
         private InputAction resetPuzzleAction;
         private InputAction toggleChargeModeAction;
+        private InputAction interactAction;
 
         private int previousHorizontalSign;
         private int lastTapDirection;
@@ -75,6 +78,7 @@ namespace MySecondTry.Player
         public event Action OnBowReleased;
         public event Action OnMeleePressed;
         public event Action OnToggleChargeModePressed;
+        public event Action OnInteractPressed;
 
         private void Awake()
         {
@@ -100,6 +104,7 @@ namespace MySecondTry.Player
             recallArrowsAction = playerMap.FindAction(recallArrowsActionName, throwIfNotFound: false);
             resetPuzzleAction = playerMap.FindAction(resetPuzzleActionName, throwIfNotFound: false);
             toggleChargeModeAction = playerMap.FindAction(toggleChargeModeActionName, throwIfNotFound: false);
+            interactAction = playerMap.FindAction(interactActionName, throwIfNotFound: false);
         }
 
         private void OnEnable()
@@ -136,6 +141,11 @@ namespace MySecondTry.Player
                 toggleChargeModeAction.performed += HandleToggleChargeModePerformed;
             }
 
+            if (interactAction != null)
+            {
+                interactAction.performed += HandleInteractPerformed;
+            }
+
             playerMap.Enable();
         }
 
@@ -166,6 +176,11 @@ namespace MySecondTry.Player
             if (toggleChargeModeAction != null)
             {
                 toggleChargeModeAction.performed -= HandleToggleChargeModePerformed;
+            }
+
+            if (interactAction != null)
+            {
+                interactAction.performed -= HandleInteractPerformed;
             }
 
             playerMap?.Disable();
@@ -256,6 +271,11 @@ namespace MySecondTry.Player
         private void HandleToggleChargeModePerformed(InputAction.CallbackContext context)
         {
             OnToggleChargeModePressed?.Invoke();
+        }
+
+        private void HandleInteractPerformed(InputAction.CallbackContext context)
+        {
+            OnInteractPressed?.Invoke();
         }
     }
 }

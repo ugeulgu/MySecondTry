@@ -26,8 +26,8 @@ MonoBehaviour:
   baseGravityScale: 3.2
   fallGravityMultiplier: 1.6
   maxFallSpeed: 22
-  rollSpeed: 25
-  rollDuration: 0.2
+  rollSpeed: 15
+  rollDuration: 0.3
   rollCooldown: 0.55
   rollEndVelocityMultiplier: 0.5
   rollGravityScale: 1.5

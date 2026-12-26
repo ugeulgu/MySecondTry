@@ -2359,7 +2359,7 @@ MonoBehaviour:
   teleportResetDistance: 3
   startColor: {r: 0.79, g: 0.19, b: 0.22, a: 1}
   endColor: {r: 0.56, g: 0.11, b: 0.16, a: 1}
-  sortingOrder: -1
+  sortingOrder: 29
   snapToPixelGrid: 1
   pixelsPerUnit: 10
 --- !u!1 &868733190123410970
@@ -2507,7 +2507,7 @@ SpriteRenderer:
   m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 0
   m_SortingLayer: 0
-  m_SortingOrder: 2
+  m_SortingOrder: 32
   m_MaskInteraction: 0
   m_Sprite: {fileID: 5538974075546769750, guid: 58bfcaeefcd0a6943b2a0179d4eea011, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
@@ -2599,7 +2599,7 @@ SpriteRenderer:
   m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 0
   m_SortingLayer: 0
-  m_SortingOrder: 3
+  m_SortingOrder: 33
   m_MaskInteraction: 0
   m_Sprite: {fileID: -7059214870819841461, guid: f9a64af6e1ae0e24b9ea278ed5bfb9eb, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
@@ -2691,7 +2691,7 @@ SpriteRenderer:
   m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 0
   m_SortingLayer: 0
-  m_SortingOrder: 1
+  m_SortingOrder: 31
   m_MaskInteraction: 0
   m_Sprite: {fileID: 6798278035308806646, guid: 2fe1ed2e79e31db40b4dc37b9fc5f47f, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
@@ -2735,6 +2735,8 @@ GameObject:
   - component: {fileID: 3010789843979081765}
   - component: {fileID: 1433116805774012075}
   - component: {fileID: 3384356803737719739}
+  - component: {fileID: -1628412348709598763}
+  - component: {fileID: -4225367984925954859}
   m_Layer: 7
   m_Name: Player
   m_TagString: Untagged
@@ -2807,7 +2809,7 @@ SpriteRenderer:
   m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 0
   m_SortingLayer: 0
-  m_SortingOrder: 0
+  m_SortingOrder: 30
   m_MaskInteraction: 0
   m_Sprite: {fileID: -3105014462904639201, guid: 422cf0a2629164742b532acbf4c70fc2, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
@@ -2871,6 +2873,7 @@ MonoBehaviour:
   recallArrowsActionName: RecallArrows
   resetPuzzleActionName: ResetPuzzle
   toggleChargeModeActionName: ToggleChargeMode
+  interactActionName: Interact
   horizontalPressThreshold: 0.5
   fallbackDoubleTapWindow: 0.25
 --- !u!114 &2685401498031473761
@@ -2886,10 +2889,13 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MySecondTry.Player.PlayerGroundCheck
   boxOffset: {x: 0, y: -1}
-  boxSize: {x: 0.75, y: 0.12}
+  boxSize: {x: 0.7, y: 0.12}
   groundLayer:
     serializedVersion: 2
     m_Bits: 64
+  edgeDetectOffsetX: 0.12
+  supportCheckOffsetX: 0.45
+  ledgeRayDistance: 0.4
   groundedColor: {r: 0, g: 1, b: 0, a: 1}
   airborneColor: {r: 1, g: 0, b: 0, a: 1}
 --- !u!114 &7784464364049261649
@@ -3220,7 +3226,7 @@ BoxCollider2D:
   m_UsedByEffector: 0
   m_CompositeOperation: 0
   m_CompositeOrder: 0
-  m_Offset: {x: 0, y: 0}
+  m_Offset: {x: 0, y: -0.15}
   m_SpriteTilingProperty:
     border: {x: 0, y: 0, z: 0, w: 0}
     pivot: {x: 0.5294118, y: 0.5815385}
@@ -3230,7 +3236,7 @@ BoxCollider2D:
     drawMode: 0
     adaptiveTiling: 0
   m_AutoTiling: 0
-  m_Size: {x: 1, y: 2}
+  m_Size: {x: 0.65, y: 1.8}
   m_EdgeRadius: 0
 --- !u!114 &-2482128474979301105
 MonoBehaviour:
@@ -3251,6 +3257,8 @@ MonoBehaviour:
   shoulderBash: {fileID: 0}
   wallCling: {fileID: 0}
   meleeAttack: {fileID: 0}
+  facing: {fileID: 0}
+  bowAttack: {fileID: 0}
   inputReader: {fileID: 0}
   walkSpeedThreshold: 0.25
   runSpeedThreshold: 5.5
@@ -3266,6 +3274,7 @@ MonoBehaviour:
   isStepDashingParam: IsStepDashing
   isWallClingingParam: IsWallClinging
   isMeleeAttackingParam: IsMeleeAttacking
+  isEdgeBalancingParam: IsEdgeBalancing
 --- !u!114 &3010789843979081765
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3336,3 +3345,48 @@ MonoBehaviour:
   safeRespawnUpOffset: 0.15
   useScreenFade: 1
   fadeColor: {r: 0, g: 0, b: 0, a: 1}
+--- !u!114 &-1628412348709598763
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7986357064022103645}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7274721cf2b4bd0469ab3116f8ca1cc9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MySecondTry.Player.PlayerInteractor2D
+  inputReader: {fileID: 0}
+  interactRadius: 1.6
+  interactableLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  showFocusIndicator: 1
+  customIndicatorSprite: {fileID: 0}
+  indicatorOffset: {x: 0, y: 1.05}
+  indicatorSize: 0.28
+  indicatorColor: {r: 1, g: 1, b: 1, a: 1}
+  bobAmplitude: 0.06
+  bobSpeed: 4.5
+  indicatorSortingOrder: 45
+--- !u!114 &-4225367984925954859
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7986357064022103645}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8802af0f8c5b4944ea19d0835003f306, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MySecondTry.Player.PlayerOneWayDrop2D
+  inputReader: {fileID: 0}
+  groundCheck: {fileID: 0}
+  motor: {fileID: 0}
+  playerCollider: {fileID: 0}
+  rb: {fileID: 0}
+  downInputThreshold: 0.5
+  dropThroughDuration: 0.28
+  initialDropSpeed: 1.5

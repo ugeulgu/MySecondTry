@@ -175,9 +175,15 @@ namespace MySecondTry.Combat
 
             if (!isParried)
             {
-                // 적 투사체: 플레이어에게 적중
+                // 적 투사체: 플레이어에게 적중 (슬라이딩 중이면 깔끔하게 관통!)
                 if ((playerLayers.value & otherLayerMask) != 0)
                 {
+                    Player.PlayerDash2D playerDash = other.GetComponentInParent<Player.PlayerDash2D>();
+                    if (playerDash != null && playerDash.IsRolling)
+                    {
+                        return;
+                    }
+
                     IDamageable damageable = other.GetComponentInParent<IDamageable>();
                     if (damageable != null && other.GetComponentInParent<Player.PlayerMotor2D>() != null)
                     {

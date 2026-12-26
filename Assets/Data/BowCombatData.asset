@@ -13,9 +13,9 @@ MonoBehaviour:
   m_Name: BowCombatData
   m_EditorClassIdentifier: Assembly-CSharp::MySecondTry.Combat.BowCombatData
   maxArrows: 5
-  startingArrows: 5
-  normalArrowSpeed: 30
-  normalArrowGravityScale: 1
+  startingArrows: 1
+  normalArrowSpeed: 25
+  normalArrowGravityScale: 1.5
   normalArrowDamage: 7
   arrowLifetime: 8
   fullChargeTime: 1

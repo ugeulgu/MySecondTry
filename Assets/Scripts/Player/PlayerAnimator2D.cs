@@ -27,6 +27,12 @@ namespace MySecondTry.Player
         [Tooltip("근접 패링 공격 상태를 읽을 PlayerMeleeAttack")]
         [SerializeField] private PlayerMeleeAttack meleeAttack;
 
+        [Tooltip("모서리 균형 시 낭떠러지 방향을 바라보게 할 PlayerFacing")]
+        [SerializeField] private PlayerFacing facing;
+
+        [Tooltip("활 조준 중에는 모서리 방향 자동 전환을 막기 위한 PlayerBowAttack")]
+        [SerializeField] private PlayerBowAttack bowAttack;
+
         [Tooltip("입력 방향을 읽을 PlayerInputReader")]
         [SerializeField] private PlayerInputReader inputReader;
 
@@ -79,6 +85,9 @@ namespace MySecondTry.Player
         [Tooltip("Animator의 bool 파라미터 이름 (근접 패링 공격 중)")]
         [SerializeField] private string isMeleeAttackingParam = "IsMeleeAttacking";
 
+        [Tooltip("Animator의 bool 파라미터 이름 (모서리에서 앞발이 허공에 떠 균형 잡는 중)")]
+        [SerializeField] private string isEdgeBalancingParam = "IsEdgeBalancing";
+
         private int speedHash;
         private int isMovingHash;
         private int isRunningHash;
@@ -89,6 +98,7 @@ namespace MySecondTry.Player
         private int isStepDashingHash;
         private int isWallClingingHash;
         private int isMeleeAttackingHash;
+        private int isEdgeBalancingHash;
 
         private bool hasSpeedParam;
         private bool hasIsMovingParam;
@@ -100,6 +110,7 @@ namespace MySecondTry.Player
         private bool hasIsStepDashingParam;
         private bool hasIsWallClingingParam;
         private bool hasIsMeleeAttackingParam;
+        private bool hasIsEdgeBalancingParam;
 
         private bool isTurningState;
         private float turnHoldTimer;
@@ -117,6 +128,8 @@ namespace MySecondTry.Player
             if (shoulderBash == null) shoulderBash = GetComponent<PlayerShoulderBash>();
             if (wallCling == null) wallCling = GetComponent<PlayerWallCling2D>();
             if (meleeAttack == null) meleeAttack = GetComponent<PlayerMeleeAttack>();
+            if (facing == null) facing = GetComponent<PlayerFacing>();
+            if (bowAttack == null) bowAttack = GetComponent<PlayerBowAttack>();
             if (inputReader == null) inputReader = GetComponent<PlayerInputReader>();
 
             CacheAnimatorParameters();
@@ -144,7 +157,24 @@ namespace MySecondTry.Player
 
             bool isMoving = speed >= walkSpeedThreshold;
             bool isRunning = speed >= runSpeedThreshold;
-            IsStandingIdle = isGrounded && !isMoving && !isTurningState && !isRolling && !isStepDashing && !isWallClinging && !isMeleeAttacking;
+            bool isAimingBow = bowAttack != null && bowAttack.IsCharging;
+            bool isEdgeBalancing = isGrounded
+                && !isMoving
+                && !isTurningState
+                && !isRolling
+                && !isStepDashing
+                && !isWallClinging
+                && !isMeleeAttacking
+                && !isAimingBow
+                && groundCheck != null
+                && groundCheck.LedgeDropDirection != 0;
+
+            if (isEdgeBalancing && facing != null)
+            {
+                facing.SetFacing(groundCheck.LedgeDropDirection);
+            }
+
+            IsStandingIdle = isGrounded && !isMoving && !isTurningState && !isRolling && !isStepDashing && !isWallClinging && !isMeleeAttacking && !isEdgeBalancing;
 
             if (hasSpeedParam) animator.SetFloat(speedHash, speed);
             if (hasIsMovingParam) animator.SetBool(isMovingHash, isMoving);
@@ -156,6 +186,7 @@ namespace MySecondTry.Player
             if (hasIsStepDashingParam) animator.SetBool(isStepDashingHash, isStepDashing);
             if (hasIsWallClingingParam) animator.SetBool(isWallClingingHash, isWallClinging);
             if (hasIsMeleeAttackingParam) animator.SetBool(isMeleeAttackingHash, isMeleeAttacking);
+            if (hasIsEdgeBalancingParam) animator.SetBool(isEdgeBalancingHash, isEdgeBalancing);
         }
 
         private void UpdateTurnState(float vx, float speed, float inputX, bool isGrounded, bool isRolling)
@@ -209,6 +240,7 @@ namespace MySecondTry.Player
             isStepDashingHash = Animator.StringToHash(isStepDashingParam);
             isWallClingingHash = Animator.StringToHash(isWallClingingParam);
             isMeleeAttackingHash = Animator.StringToHash(isMeleeAttackingParam);
+            isEdgeBalancingHash = Animator.StringToHash(isEdgeBalancingParam);
 
             if (animator == null || animator.runtimeAnimatorController == null)
             {
@@ -229,6 +261,7 @@ namespace MySecondTry.Player
                 else if (hash == isStepDashingHash) hasIsStepDashingParam = true;
                 else if (hash == isWallClingingHash) hasIsWallClingingParam = true;
                 else if (hash == isMeleeAttackingHash) hasIsMeleeAttackingParam = true;
+                else if (hash == isEdgeBalancingHash) hasIsEdgeBalancingParam = true;
             }
         }
     }
