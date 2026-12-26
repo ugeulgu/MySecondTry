@@ -1,3 +1,4 @@
+using TMPro;
 using UnityEngine;
 using MySecondTry.Combat;
 using MySecondTry.Player;
@@ -24,6 +25,31 @@ namespace MySecondTry.Core
         [Tooltip("가까이 다가갔을 때 띄울 [Z] 안내 아이콘 오브젝트 (선택 사항)")]
         [SerializeField] private GameObject interactPromptObject;
 
+        [Header("Item Name Label (Shown on Focus)")]
+        [Tooltip("상호작용 가능 범위(흰 동그라미 표시)에 들어왔을 때 위에 띄울 게임 내 아이템 이름 (비워두면 표시 안 함)")]
+        [TextArea(1, 3)]
+        [SerializeField] private string itemDisplayName = "";
+
+        [Tooltip("아이템 이름에 사용할 TMP 폰트 에셋 (예: Galmuri11 SDF)")]
+        [SerializeField] private TMP_FontAsset customFont;
+
+        [Tooltip("아이템 이름 글자 크기")]
+        [Min(6f)]
+        [SerializeField] private float labelFontSize = 18f;
+
+        [Tooltip("아이템 중심 기준 이름 텍스트가 뜰 위치 오프셋 (월드 좌표, 흰 동그라미 1.05보다 살짝 위 추천)")]
+        [SerializeField] private Vector2 labelOffset = new Vector2(0f, 1.48f);
+
+        [Tooltip("월드 스페이스 캔버스 크기 배율")]
+        [Min(0.001f)]
+        [SerializeField] private float labelWorldScale = 0.01f;
+
+        [Tooltip("아이템 이름 텍스트 색상")]
+        [SerializeField] private Color labelColor = new Color(1f, 0.96f, 0.78f, 1f);
+
+        [Tooltip("아이템 이름 렌더링 순서")]
+        [SerializeField] private int labelSortingOrder = 50;
+
         [Header("Pickup Reward Settings")]
         [Tooltip("플레이어가 이 아이템을 획득했을 때 해금하거나 강화할 항목 선택")]
         [SerializeField] private PickupRewardType rewardType = PickupRewardType.StepDash;
@@ -40,6 +66,8 @@ namespace MySecondTry.Core
         private bool managedByInteractor;
         private PlayerMotor2D playerInRange;
         private PlayerInputReader fallbackInputReader;
+        private Canvas labelCanvas;
+        private TMP_Text labelText;
 
         public bool CanInteract => !collected && requireInteractKey;
         public Transform InteractTransform => transform;
@@ -177,13 +205,90 @@ namespace MySecondTry.Core
 
         private void UpdatePromptVisual()
         {
-            if (interactPromptObject != null)
+            bool show = !collected && requireInteractKey && isFocused;
+
+            if (interactPromptObject != null && interactPromptObject.activeSelf != show)
             {
-                bool show = !collected && requireInteractKey && isFocused;
-                if (interactPromptObject.activeSelf != show)
+                interactPromptObject.SetActive(show);
+            }
+
+            bool showLabel = show && !string.IsNullOrWhiteSpace(itemDisplayName);
+            if (showLabel)
+            {
+                EnsureLabelVisual();
+                if (labelCanvas != null && !labelCanvas.gameObject.activeSelf)
                 {
-                    interactPromptObject.SetActive(show);
+                    labelCanvas.gameObject.SetActive(true);
                 }
+            }
+            else if (labelCanvas != null && labelCanvas.gameObject.activeSelf)
+            {
+                labelCanvas.gameObject.SetActive(false);
+            }
+        }
+
+        private void EnsureLabelVisual()
+        {
+            if (labelCanvas == null)
+            {
+                Transform existing = transform.Find("ItemNameCanvas");
+                if (existing != null)
+                {
+                    labelCanvas = existing.GetComponent<Canvas>();
+                    labelText = existing.GetComponentInChildren<TMP_Text>();
+                }
+            }
+
+            if (labelCanvas == null)
+            {
+                GameObject canvasObj = new GameObject("ItemNameCanvas", typeof(RectTransform), typeof(Canvas));
+                canvasObj.transform.SetParent(transform, false);
+                labelCanvas = canvasObj.GetComponent<Canvas>();
+                labelCanvas.renderMode = RenderMode.WorldSpace;
+
+                GameObject textObj = new GameObject("ItemNameText", typeof(RectTransform), typeof(TextMeshProUGUI));
+                textObj.transform.SetParent(canvasObj.transform, false);
+                labelText = textObj.GetComponent<TextMeshProUGUI>();
+                labelText.raycastTarget = false;
+            }
+
+            labelCanvas.sortingOrder = labelSortingOrder;
+
+            RectTransform canvasRect = labelCanvas.GetComponent<RectTransform>();
+            canvasRect.sizeDelta = new Vector2(340f, 60f);
+
+            Vector3 parentScale = transform.lossyScale;
+            float invX = Mathf.Abs(parentScale.x) > 0.0001f ? 1f / parentScale.x : 1f;
+            float invY = Mathf.Abs(parentScale.y) > 0.0001f ? 1f / parentScale.y : 1f;
+            canvasRect.localScale = new Vector3(labelWorldScale * invX, labelWorldScale * invY, 1f);
+            canvasRect.localPosition = new Vector3(labelOffset.x * invX, labelOffset.y * invY, 0f);
+
+            if (labelText != null)
+            {
+                RectTransform textRect = labelText.rectTransform;
+                textRect.anchorMin = Vector2.zero;
+                textRect.anchorMax = Vector2.one;
+                textRect.offsetMin = Vector2.zero;
+                textRect.offsetMax = Vector2.zero;
+
+                if (customFont != null)
+                {
+                    labelText.font = customFont;
+                }
+
+                labelText.text = itemDisplayName;
+                labelText.fontSize = labelFontSize;
+                labelText.color = labelColor;
+                labelText.alignment = TextAlignmentOptions.Center;
+                labelText.textWrappingMode = TextWrappingModes.NoWrap;
+            }
+        }
+
+        private void OnValidate()
+        {
+            if (labelCanvas != null)
+            {
+                EnsureLabelVisual();
             }
         }
 

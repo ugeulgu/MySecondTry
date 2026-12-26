@@ -176,6 +176,13 @@ namespace MySecondTry.Combat
         {
             if (hasStuck)
             {
+                // 플레이어가 퍼즐 존 밖으로 나가면 자동회수 해금 여부와 무관하게 퍼즐 존에 남아있던 화살을 즉시 회수!
+                if (puzzleZone != null && !puzzleZone.IsCleared && !recallController.IsActive
+                    && ownerTransform != null && !puzzleZone.IsPointInsideBounds(ownerTransform.position))
+                {
+                    ForceRecallFromPuzzle();
+                }
+
                 return;
             }
 
@@ -265,6 +272,17 @@ namespace MySecondTry.Combat
             }
 
             FreezePhysics();
+
+            // 고속 비행으로 벽/스위치 안쪽에 너무 깊게 파고든 경우 표면 쪽으로 살짝 빼서 깃털이 잘 보이고 뽑기 쉽게 보정
+            if (target != null && hitDirection.sqrMagnitude > 0.001f)
+            {
+                Vector2 dir = hitDirection.normalized;
+                Vector2 closest = target.ClosestPoint(transform.position - (Vector3)(dir * 0.6f));
+                if (Vector2.Distance(closest, transform.position) > 0.08f)
+                {
+                    transform.position = new Vector3(closest.x - dir.x * 0.08f, closest.y - dir.y * 0.08f, transform.position.z);
+                }
+            }
 
             IDamageable damageable = target.GetComponentInParent<IDamageable>();
             damageable?.TakeDamage(damage, hitDirection);

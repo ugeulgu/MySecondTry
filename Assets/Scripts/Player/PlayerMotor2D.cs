@@ -33,6 +33,7 @@ namespace MySecondTry.Player
 
         private Rigidbody2D rb;
         private Collider2D playerCollider;
+        private PhysicsMaterial2D runtimeZeroFrictionMaterial;
         private float coyoteTimer;
         private bool isJumpHeld;
         private bool hasUnconsumedJumpPress;
@@ -60,6 +61,33 @@ namespace MySecondTry.Player
             if (movementData != null)
             {
                 rb.gravityScale = movementData.BaseGravityScale;
+            }
+
+            if (runtimeZeroFrictionMaterial == null)
+            {
+                runtimeZeroFrictionMaterial = new PhysicsMaterial2D("PlayerZeroFriction")
+                {
+                    friction = 0f,
+                    bounciness = 0f
+                };
+            }
+
+            if (rb != null && rb.sharedMaterial == null)
+            {
+                rb.sharedMaterial = runtimeZeroFrictionMaterial;
+            }
+
+            if (playerCollider != null && playerCollider.sharedMaterial == null)
+            {
+                playerCollider.sharedMaterial = runtimeZeroFrictionMaterial;
+            }
+        }
+
+        private void OnDestroy()
+        {
+            if (runtimeZeroFrictionMaterial != null)
+            {
+                Destroy(runtimeZeroFrictionMaterial);
             }
         }
 
@@ -204,6 +232,12 @@ namespace MySecondTry.Player
                 velocity.x = ComputeHorizontalVelocity(velocity.x, inputX, isGrounded);
             }
 
+            // 공중에서 세로 벽을 향해 파고드는 수평 속도 차단 (Box2D 벽 걸림/달라붙기 100% 원천 방지)
+            if (!isGrounded && Mathf.Abs(velocity.x) > 0.01f && IsPushingIntoVerticalWall(velocity.x > 0f ? 1 : -1))
+            {
+                velocity.x = 0f;
+            }
+
             if (hasUnconsumedJumpPress && isJumpHeld && coyoteTimer > 0f)
             {
                 velocity.y = movementData.JumpVelocity;
@@ -234,6 +268,52 @@ namespace MySecondTry.Player
                     facing?.UpdateFacingFromInput(inputX);
                 }
             }
+        }
+
+        private bool IsPushingIntoVerticalWall(int moveDir)
+        {
+            if (playerCollider == null || groundCheck == null)
+            {
+                return false;
+            }
+
+            Bounds bounds = playerCollider.bounds;
+            Vector2 castSize = new Vector2(0.06f, Mathf.Max(0.1f, bounds.size.y - 0.14f));
+            Vector2 castOrigin = new Vector2(
+                moveDir > 0 ? bounds.max.x - 0.04f : bounds.min.x + 0.04f,
+                bounds.center.y
+            );
+
+            RaycastHit2D[] hits = Physics2D.BoxCastAll(
+                castOrigin,
+                castSize,
+                0f,
+                new Vector2(moveDir, 0f),
+                0.08f,
+                groundCheck.GroundLayer
+            );
+
+            for (int i = 0; i < hits.Length; i++)
+            {
+                Collider2D col = hits[i].collider;
+                if (col == null || col == playerCollider || col.isTrigger)
+                {
+                    continue;
+                }
+
+                if (Physics2D.GetIgnoreCollision(playerCollider, col))
+                {
+                    continue;
+                }
+
+                // 세로 벽면(normal.x가 이동 방향의 반대)에 닿아 있으면 벽으로 파고드는 중
+                if (Mathf.Abs(hits[i].normal.x) > 0.7f && Mathf.Sign(hits[i].normal.x) == -moveDir)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private void TryAutoStepUp(int moveDir)

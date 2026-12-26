@@ -53,10 +53,12 @@ namespace MySecondTry.Player
         {
             Vector2 checkCenter = (Vector2)transform.position + boxOffset;
 
-            // 아래로 얇은 BoxCastAll을 쏴서 세로 벽 겹침은 건너뛰고, '위를 향한 진짜 바닥(normal.y > 0.7)'이 하나라도 있으면 접지 인정!
-            Vector2 castOrigin = checkCenter + new Vector2(0f, 0.08f);
-            Vector2 castSize = new Vector2(Mathf.Max(0.05f, boxSize.x), 0.04f);
-            float castDistance = Mathf.Max(0.06f, boxSize.y * 0.5f + 0.08f);
+            // 실제 BoxCollider2D 바닥(bounds.min.y)을 기준으로 검사해 접촉 여백(0.01) 오차를 100% 방지!
+            float footY = playerCollider != null ? playerCollider.bounds.min.y : checkCenter.y;
+            float castWidth = playerCollider != null ? Mathf.Max(0.05f, playerCollider.bounds.size.x - 0.04f) : Mathf.Max(0.05f, boxSize.x);
+            Vector2 castOrigin = new Vector2(playerCollider != null ? playerCollider.bounds.center.x : checkCenter.x, footY + 0.08f);
+            Vector2 castSize = new Vector2(castWidth, 0.04f);
+            float castDistance = 0.16f;
             RaycastHit2D[] hits = Physics2D.BoxCastAll(castOrigin, castSize, 0f, Vector2.down, castDistance, groundLayer);
 
             Collider2D foundFloor = null;
@@ -77,6 +79,33 @@ namespace MySecondTry.Player
                 {
                     foundFloor = col;
                     break;
+                }
+            }
+
+            // 2. 타일맵 CompositeCollider2D처럼 벽과 바닥이 1개 콜라이더로 합쳐진 코너 보정: 중앙/좌/우 3점 수직 레이캐스트
+            if (foundFloor == null)
+            {
+                float halfSpan = Mathf.Max(0.05f, boxSize.x * 0.42f);
+                float[] probeOffsets = { 0f, -halfSpan, halfSpan };
+                for (int i = 0; i < probeOffsets.Length; i++)
+                {
+                    Vector2 rayOrigin = castOrigin + new Vector2(probeOffsets[i], 0f);
+                    RaycastHit2D rayHit = Physics2D.Raycast(rayOrigin, Vector2.down, castDistance, groundLayer);
+                    if (rayHit.collider == null || rayHit.collider == playerCollider)
+                    {
+                        continue;
+                    }
+
+                    if (playerCollider != null && Physics2D.GetIgnoreCollision(playerCollider, rayHit.collider))
+                    {
+                        continue;
+                    }
+
+                    if (rayHit.fraction > 0f && rayHit.normal.y > 0.7f)
+                    {
+                        foundFloor = rayHit.collider;
+                        break;
+                    }
                 }
             }
 

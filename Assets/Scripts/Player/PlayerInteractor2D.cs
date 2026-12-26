@@ -110,7 +110,7 @@ namespace MySecondTry.Player
 
         private void HandleInteractPressed()
         {
-            if (currentFocused != null && currentFocused.CanInteract)
+            if (IsAlive(currentFocused) && currentFocused.CanInteract)
             {
                 currentFocused.OnInteract(gameObject);
             }
@@ -157,21 +157,32 @@ namespace MySecondTry.Player
                 }
             }
 
+            if (!IsAlive(currentFocused))
+            {
+                currentFocused = null;
+            }
+
             if (nearest != currentFocused)
             {
-                currentFocused?.SetInteractFocused(false);
+                if (IsAlive(currentFocused))
+                {
+                    currentFocused.SetInteractFocused(false);
+                }
                 currentFocused = nearest;
-                currentFocused?.SetInteractFocused(true);
+                if (IsAlive(currentFocused))
+                {
+                    currentFocused.SetInteractFocused(true);
+                }
             }
         }
 
         private void ClearFocus()
         {
-            if (currentFocused != null)
+            if (IsAlive(currentFocused))
             {
                 currentFocused.SetInteractFocused(false);
-                currentFocused = null;
             }
+            currentFocused = null;
 
             if (indicatorObject != null)
             {
@@ -187,7 +198,7 @@ namespace MySecondTry.Player
             }
 
             bool shouldShow = showFocusIndicator
-                && currentFocused != null
+                && IsAlive(currentFocused)
                 && currentFocused.CanInteract
                 && currentFocused.InteractTransform != null;
 
@@ -279,6 +290,21 @@ namespace MySecondTry.Player
                 new Vector2(0.5f, 0.5f),
                 size
             );
+        }
+
+        private static bool IsAlive(IInteractable interactable)
+        {
+            if (interactable == null)
+            {
+                return false;
+            }
+
+            if (interactable is UnityEngine.Object unityObj)
+            {
+                return unityObj != null;
+            }
+
+            return true;
         }
 
         private void OnDrawGizmosSelected()

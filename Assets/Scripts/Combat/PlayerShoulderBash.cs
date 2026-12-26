@@ -61,6 +61,10 @@ namespace MySecondTry.Combat
         [Min(0f)]
         [SerializeField] private float wallBashRecoilMultiplier = 0.85f;
 
+        [Tooltip("어깨뽕으로 유리 플랫폼을 깨뜨렸을 때 플레이어가 튕겨나는 반동 배율 (0이면 반동 없이 그대로 돌파)")]
+        [Min(0f)]
+        [SerializeField] private float glassBreakRecoilMultiplier = 0.65f;
+
         [Header("몸통박치기 판정 설정")]
         [Tooltip("캐릭터 중심 기준 몸통박치기 판정 박스 오프셋 (X는 대시 방향에 따라 자동 반전)")]
         [SerializeField] private Vector2 bashBoxOffset = new Vector2(0.45f, 0f);
@@ -188,6 +192,28 @@ namespace MySecondTry.Combat
                 EmbeddedArrowTracker tracker = col.GetComponentInParent<EmbeddedArrowTracker>();
                 KnockbackReceiver2D knockbackReceiver = col.GetComponentInParent<KnockbackReceiver2D>();
                 WallSurface wallSurface = col.GetComponentInParent<WallSurface>();
+                BreakableGlassPlatform2D breakableGlass = col.GetComponentInParent<BreakableGlassPlatform2D>();
+
+                if (breakableGlass != null && !breakableGlass.IsBroken)
+                {
+                    if (bashedTargetsThisDash.Contains(breakableGlass.transform))
+                    {
+                        continue;
+                    }
+
+                    bashedTargetsThisDash.Add(breakableGlass.transform);
+                    breakableGlass.Shatter(new Vector2(bashDirection, 0f));
+
+                    if (glassBreakRecoilMultiplier > 0f)
+                    {
+                        ApplyRecoilWithMultiplier(glassBreakRecoilMultiplier);
+                        EndBash();
+                        break;
+                    }
+
+                    OnBashImpact?.Invoke(0.75f);
+                    continue;
+                }
 
                 if (wallSurface != null && wallSurface.BashReaction == WallBashReaction.KnockbackPlayer)
                 {
@@ -257,6 +283,11 @@ namespace MySecondTry.Combat
 
         private void ApplyWallBashRecoil()
         {
+            ApplyRecoilWithMultiplier(wallBashRecoilMultiplier);
+        }
+
+        private void ApplyRecoilWithMultiplier(float multiplier)
+        {
             if (dashController != null && dashController.IsStepDashing)
             {
                 dashController.CancelActiveAction(applyEndVelocityMultiplier: false);
@@ -264,10 +295,10 @@ namespace MySecondTry.Combat
 
             dashController?.ConsumeAllAirStepDashes(Mathf.Max(0.15f, playerRecoilControlLockDuration));
 
-            float playerHorizontal = -bashDirection * baseBashForce * playerRecoilMultiplier * wallBashRecoilMultiplier;
-            float playerVertical = playerRecoilUpwardLift * wallBashRecoilMultiplier;
+            float playerHorizontal = -bashDirection * baseBashForce * playerRecoilMultiplier * multiplier;
+            float playerVertical = playerRecoilUpwardLift * multiplier;
             motor?.ApplyExternalImpulse(new Vector2(playerHorizontal, playerVertical), playerRecoilControlLockDuration);
-            OnBashImpact?.Invoke(1f);
+            OnBashImpact?.Invoke(Mathf.Clamp01(multiplier));
         }
 
         private void HandleStepDashStarted(int direction)

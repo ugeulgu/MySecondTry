@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using MySecondTry.Player;
 
 namespace MySecondTry.Combat
 {
@@ -163,14 +164,27 @@ namespace MySecondTry.Combat
                 if (allowManualPickup && manualPickupLockTimer <= 0f)
                 {
                     float pickupRadius = combatData != null ? combatData.ManualPickupRadius : 1.0f;
-                    if (Vector2.Distance(transform.position, playerTransform.position) <= pickupRadius)
+                    Collider2D playerCol = playerTransform.GetComponent<Collider2D>();
+                    float dist = playerCol != null
+                        ? Vector2.Distance(transform.position, playerCol.ClosestPoint(transform.position))
+                        : Vector2.Distance(transform.position, playerTransform.position);
+
+                    if (dist <= pickupRadius)
                     {
                         CompleteRecall();
                         return;
                     }
                 }
 
-                if (!float.IsPositiveInfinity(waitTimer))
+                if (float.IsPositiveInfinity(waitTimer))
+                {
+                    PlayerAbilityUnlocks unlocks = playerTransform.GetComponent<PlayerAbilityUnlocks>();
+                    if (unlocks != null && unlocks.IsAutoRecallUnlocked)
+                    {
+                        waitTimer = combatData != null ? combatData.GroundRecallDelay : 4.0f;
+                    }
+                }
+                else
                 {
                     waitTimer -= Time.deltaTime;
                     if (waitTimer <= 0f)

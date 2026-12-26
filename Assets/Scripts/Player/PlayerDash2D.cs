@@ -178,6 +178,13 @@ namespace MySecondTry.Player
             float verticalVelocity = gravityScale <= 0f ? 0f : rb.linearVelocity.y;
             rb.linearVelocity = new Vector2(ActionDirection * speed, verticalVelocity);
 
+            if (ActiveAction == MobilityActionType.Roll && IsHittingWallAhead() && !HasLowCeilingAbove())
+            {
+                rb.linearVelocity = new Vector2(0f, verticalVelocity);
+                EndCurrentAction();
+                return;
+            }
+
             if (actionTimer <= 0f)
             {
                 if (ActiveAction == MobilityActionType.Roll && HasLowCeilingAbove())
@@ -187,6 +194,52 @@ namespace MySecondTry.Player
 
                 EndCurrentAction();
             }
+        }
+
+        private bool IsHittingWallAhead()
+        {
+            Collider2D activeCol = (Collider2D)boxCollider ?? capsuleCollider;
+            if (activeCol == null || groundCheck == null)
+            {
+                return false;
+            }
+
+            Bounds bounds = activeCol.bounds;
+            Vector2 castSize = new Vector2(0.06f, Mathf.Max(0.1f, bounds.size.y - 0.12f));
+            Vector2 castOrigin = new Vector2(
+                ActionDirection > 0 ? bounds.max.x - 0.03f : bounds.min.x + 0.03f,
+                bounds.center.y
+            );
+
+            RaycastHit2D[] hits = Physics2D.BoxCastAll(
+                castOrigin,
+                castSize,
+                0f,
+                new Vector2(ActionDirection, 0f),
+                0.08f,
+                groundCheck.GroundLayer
+            );
+
+            for (int i = 0; i < hits.Length; i++)
+            {
+                Collider2D col = hits[i].collider;
+                if (col == null || col == activeCol || col.isTrigger)
+                {
+                    continue;
+                }
+
+                if (Physics2D.GetIgnoreCollision(activeCol, col))
+                {
+                    continue;
+                }
+
+                if (Mathf.Abs(hits[i].normal.x) > 0.7f && Mathf.Sign(hits[i].normal.x) == -ActionDirection)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private void TryStartRoll()

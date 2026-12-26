@@ -12,10 +12,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 316123942d9b2ea44b06a1298dced19b, type: 3}
   m_Name: BowCombatData
   m_EditorClassIdentifier: Assembly-CSharp::MySecondTry.Combat.BowCombatData
-  maxArrows: 5
-  startingArrows: 1
+  maxArrows: 3
+  startingArrows: 3
   normalArrowSpeed: 25
-  normalArrowGravityScale: 1.5
+  normalArrowGravityScale: 2
   normalArrowDamage: 7
   arrowLifetime: 8
   fullChargeTime: 1
@@ -47,7 +47,7 @@ MonoBehaviour:
   shakeFrequency: 30
   groundRecallDelay: 4
   dislodgedRecallDelay: 0.5
-  manualPickupRadius: 1
+  manualPickupRadius: 0.28
   maxUnstuckFlightTime: 4
   recallStartSpeed: 12
   recallAcceleration: 45
